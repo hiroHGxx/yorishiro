@@ -1,608 +1,290 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>よりしろ — 月蝕綺譚の御霊を、いまいる場所へ</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="description" content="『月蝕綺譚 -Luna Occulta-』の御霊を、カメラごしに机の上へ小さく呼び出して写真に残す道具。14柱・しぐさ3つ。二次創作／公式とは関係ありません。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- つなぐ先を、このページ・素材蔵・書体だけに限る。カメラの映像を外へ送らないことを、約束ではなく仕組みで守る -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data: https://kura.vibe.co.jp; media-src 'self' blob:; connect-src 'self' blob: data: https://kura.vibe.co.jp; base-uri 'none'; form-action 'none'">
+<title>よりしろ — 御霊を、あなたの机へ</title>
+<meta name="description" content="『月蝕綺譚』の御霊41人を、カメラごしに机の上へ呼び出す道具。触れると声でこたえ、歩き、舞い、写真と動画に残せます。二次創作・無料。">
 <meta name="theme-color" content="#131320">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23131320'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23D9A94C' stroke-width='4'/%3E%3Ccircle cx='39' cy='26' r='14' fill='%23131320'/%3E%3C/svg%3E">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-title" content="よりしろ">
+<link rel="canonical" href="https://hirohgxx.github.io/yorishiro/">
+<link rel="icon" href="img/shirushi-64.png">
+<link rel="apple-touch-icon" href="img/shirushi-180.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="よりしろ — 月蝕綺譚の御霊を、いまいる場所へ">
-<meta property="og:description" content="カメラごしに、机の上へ御霊を小さく呼び出して写真に残す道具。14柱・しぐさ3つ。二次創作。">
-<meta property="og:image" content="https://hirohgxx.github.io/yorishiro/ogp.jpg">
+<meta property="og:site_name" content="よりしろ">
+<meta property="og:title" content="よりしろ — 御霊を、あなたの机へ">
+<meta property="og:description" content="『月蝕綺譚』の御霊41人を、カメラごしに机の上へ。触れると声でこたえ、歩き、舞い、写真と動画に残せます。">
 <meta property="og:url" content="https://hirohgxx.github.io/yorishiro/">
+<meta property="og:image" content="https://hirohgxx.github.io/yorishiro/ogp.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://kura.vibe.co.jp" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;700;800&display=swap">
 <style>
-:root{
-  --yoi:#131320; --yoi-hi:#1B1B2E;
-  --geppaku:#E8E4D8; --sub:#9D93B5;
-  --kin:#D9A94C; --kin-hi:#F0CE7E; --kin-ink:#1C1508;
-  --shokko:#E0562F; --moku:#6FB069;
-  --mincho:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
-  --gothic:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;
+:root{--yoi:#131320;--yoi2:#1B1B2E;--kin:#D9A94C;--kin2:#F0CE7E;--aka:#C93A2E;--tsuki:#E8E4D8;--mura:#5C4470;--men:#100E1C;--usu:#9D93B5;
+ --kata:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;--de:cubic-bezier(.215,.61,.355,1);
+ --su:env(safe-area-inset-top,0px);--ss:env(safe-area-inset-bottom,0px);--sh:env(safe-area-inset-left,0px);--sm:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--yoi);color:var(--tsuki);font:500 14px/1.7 var(--kata);-webkit-text-size-adjust:100%;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+button,input,a{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;touch-action:manipulation}a{color:var(--kin2);text-underline-offset:3px}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--kin2);outline-offset:2px}
+#ne{position:fixed;inset:0;overflow:hidden}
+#ba{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#ba:focus-visible{box-shadow:inset 0 0 0 2px var(--kin2)}
+
+/* 公式のボタン（漆面 × 鍛金の縁 × 金泥の文字） */
+.oshi{display:inline-flex;min-width:132px;height:48px;padding:1px;border-radius:5px;background:linear-gradient(180deg,#E2C176,#95713A,#6A4E22);box-shadow:0 4px 10px rgba(0,0,0,.55);transition:transform 90ms ease-out,opacity .2s}
+.oshi>span{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:100%;padding:0 18px;border-radius:4px;background:linear-gradient(180deg,#232033,#161320);box-shadow:inset 0 1px 0 rgba(255,233,184,.19);color:var(--kin2);font-weight:800;font-size:16px;letter-spacing:.24em;text-indent:.24em;text-shadow:0 0 8px rgba(240,214,150,.35),0 1px 2px rgba(0,0,0,.87);white-space:nowrap}
+.oshi:active{transform:scale(.965)}.oshi:active>span{background:linear-gradient(180deg,#16131F,#1C1929)}
+.oshi.shizu{background:linear-gradient(180deg,#565064,#2C2838)}.oshi.shizu>span{color:var(--tsuki);font-weight:700;font-size:14px;letter-spacing:.12em;text-indent:.12em;text-shadow:0 1px 2px rgba(0,0,0,.87)}
+.oshi[disabled]{opacity:.42;pointer-events:none}
+.maru{flex:none;width:44px;height:44px;display:grid;place-items:center;transition:transform 80ms ease-out}.maru:active{transform:scale(.92)}
+.maru>i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(16,14,28,.82);box-shadow:0 0 0 .8px rgba(232,228,216,.22),0 3px 9px rgba(0,0,0,.45)}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* 上の帯 */
+#ue{position:absolute;z-index:6;left:0;right:0;top:0;padding:calc(var(--su) + 6px) calc(var(--sm) + 8px) 0 calc(var(--sh) + 8px);display:flex;align-items:flex-start;gap:6px;pointer-events:none}
+#ue>*{pointer-events:auto}
+#yomiage{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#tsuge{flex:1;display:flex;justify-content:center;min-height:44px;align-items:center;pointer-events:none}
+#tsuge>span{max-width:100%;padding:7px 14px;border-radius:10px;background:rgba(24,22,38,.92);box-shadow:0 4px 12px rgba(0,0,0,.4);font-weight:700;font-size:13px;line-height:1.5;text-align:center;text-wrap:balance;animation:deru .28s var(--de)}
+@keyframes deru{from{opacity:0;transform:translateY(-6px)}}
+
+/* 開幕 */
+#kaimaku{position:absolute;inset:0;z-index:4;pointer-events:none;transition:opacity .36s ease-out}
+#kaimaku.kie{opacity:0}
+#kaimaku h1{position:absolute;top:calc(var(--su) + 22px);left:calc(var(--sh) + 20px);writing-mode:vertical-rl;font-weight:800;line-height:1.25}
+#kaimaku h1 .dai{font-size:clamp(36px,11.2vw,48px);letter-spacing:.14em;background:linear-gradient(180deg,#FFF9E6,#F2D88E 34%,#CFA040 72%,#96692A);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 5px rgba(0,0,0,.7))}
+#kaimaku h1 .soe{display:block;margin-top:.4em;font-size:14px;font-weight:700;letter-spacing:.2em;color:var(--tsuki);text-shadow:0 1px 4px rgba(0,0,0,.9)}
+#kaimaku .shita{position:absolute;left:0;right:0;bottom:0;padding:56px calc(var(--sm) + 20px) calc(var(--ss) + 12px) calc(var(--sh) + 20px);background:linear-gradient(180deg,rgba(16,14,28,0),rgba(16,14,28,.86) 26%,rgba(16,14,28,.97) 60%);display:flex;flex-direction:column;align-items:center}
+#kaimaku .shita>*{pointer-events:auto}
+.nafuda{width:100%;max-width:440px;min-height:104px;pointer-events:none!important}
+.nafuda .kyou{font-size:12px;font-weight:700;letter-spacing:.2em;color:var(--kin2);line-height:1.4;min-height:17px}
+.nafuda h2{display:inline;font-size:27px;font-weight:800;letter-spacing:.14em;line-height:1.35}
+.nafuda .yomi{display:inline;margin-left:8px;font-size:12px;color:var(--usu);letter-spacing:.08em}
+.nafuda .copy{margin-top:3px;font-size:13px;line-height:1.62;min-height:42px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-wrap:pretty;word-break:auto-phrase}
+.michi{position:relative;height:1px;width:100%;max-width:440px;margin:7px 0 9px;background:rgba(232,228,216,.16)}
+.michi i{position:absolute;left:0;top:-.5px;height:2px;width:0;background:linear-gradient(90deg,#95713A,#F0CE7E);transition:width .18s linear,opacity .4s}
+.retsu{width:calc(100% + 40px);display:flex;gap:8px;overflow-x:auto;padding:3px 20px 11px;scrollbar-width:none;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.retsu::-webkit-scrollbar{display:none}
+.kao{position:relative;flex:none;width:60px;height:60px;border-radius:5px;padding:1px;background:#3a3550;scroll-snap-align:center;transition:transform 90ms ease-out}
+.kao:active{transform:scale(.95)}
+.kao i{display:block;width:100%;height:100%;border-radius:4px;background:#1B1B2E url(img/kao.webp) no-repeat;background-size:700% 700%}
+.kao[aria-selected=true],.kao[aria-pressed=true]{padding:2px;background:linear-gradient(180deg,#F0CE7E,#D9A94C,#95713A);box-shadow:0 3px 9px rgba(0,0,0,.5)}
+.kao .iru{position:absolute;right:-2px;top:-2px;width:12px;height:12px;border-radius:50%;background:var(--kin);border:2px solid var(--men)}
+.en{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--men);box-shadow:0 0 0 1px rgba(217,169,76,.55)}.kao .en{position:absolute;right:-4px;bottom:-4px}.enN{display:flex;align-items:flex-start;gap:7px;margin:0 0 8px}.enN .en{flex:none}
+#kaimaku .oshi.omo{width:100%;max-width:340px;height:52px}
+#kaimaku .oshi.shizu{margin-top:9px;height:44px;width:100%;max-width:340px}
+.dekiru{margin:-2px 0 9px;font-size:12.5px;line-height:1.5;color:#CFC7D8;text-align:center;text-wrap:balance;word-break:auto-phrase}
+.kotowari{margin-top:9px;font-size:12px;line-height:1.5;color:var(--usu);text-align:center}
+#kaimaku .qr{display:none}
+
+/* 下の道具 */
+#dougu{position:absolute;z-index:5;left:0;right:0;bottom:0;padding:34px calc(var(--sm) + 18px) calc(var(--ss) + 12px) calc(var(--sh) + 18px);background:linear-gradient(180deg,rgba(16,14,28,0),rgba(16,14,28,.62) 40%,rgba(16,14,28,.88));pointer-events:none;animation:agaru .36s var(--de)}
+@keyframes agaru{from{opacity:0;transform:translateY(18px)}}
+#dougu .yoko{max-width:440px;margin:0 auto;display:grid;grid-template-columns:76px 1fr 76px;align-items:center;justify-items:center;min-height:78px}
+#dougu .yoko>*,#dougu .oku>*{pointer-events:auto}
+.hi{width:72px;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:5px;transition:transform 90ms ease-out;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+.hi:active{transform:scale(.94)}.hi svg{width:29px;height:29px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}.hi span{font-size:12px;font-weight:700;letter-spacing:.08em;line-height:1.3}
+.hi[aria-expanded=true]{color:var(--kin2)}
+#shatta{position:relative;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;touch-action:none;transition:transform 90ms ease-out}
+#shatta::before{content:"";position:absolute;inset:2px;border-radius:50%;padding:2.5px;background:linear-gradient(180deg,#F0CE7E,#B78A3E,#7A5B28);-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+#shatta i{width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 50% 32%,#F6F2E6,#DAD4C4);box-shadow:inset 0 -2px 5px rgba(60,48,30,.35),0 2px 7px rgba(0,0,0,.5);transition:.2s var(--de)}
+#shatta:active{transform:scale(.95)}
+#shatta svg{position:absolute;inset:-3px;width:82px;height:82px;transform:rotate(-90deg);stroke:var(--kin2);stroke-width:2.4;opacity:0}
+#shatta.roku::before{opacity:.35}#shatta.roku svg{opacity:1}#shatta.roku i{width:28px;height:28px;border-radius:5px;background:var(--aka)}
+.roku #bMitama,.roku #bShigusa,.roku #modoru,.roku #chouB{visibility:hidden}
+#dougu .oku{max-width:440px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:9px}
+.okuR{width:100%;display:flex;justify-content:center;gap:9px}#dougu .oku .oshi{height:54px}#dougu .oku .oshi.omo{width:min(100%,300px)}#yame{flex:none;min-width:0;width:100px}
+#dougu .retsu{padding-bottom:5px}
+#dougu .rokuB{position:absolute;left:0;right:0;bottom:calc(var(--ss) + 104px);text-align:center;font-weight:700;font-size:13px;letter-spacing:.08em;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000}
+
+/* 板（しぐさ・御霊） */
+.ita{position:absolute;z-index:7;left:8px;right:8px;bottom:calc(var(--ss) + 108px);max-width:456px;margin:0 auto;border-radius:5px;background:radial-gradient(ellipse 220% 220% at 50% -30%,rgba(36,32,62,.97),rgba(24,20,50,.97) 42%,rgba(17,15,30,.97));box-shadow:0 18px 44px rgba(0,0,0,.7),0 4px 14px rgba(0,0,0,.5),0 0 0 .8px rgba(232,228,216,.16);animation:itaD .28s var(--de)}
+.ita::before{content:"";position:absolute;left:18%;right:18%;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(232,228,216,.55),transparent)}
+@keyframes itaD{from{opacity:0;transform:translateY(10px) scale(.985)}}
+.ita .atama{display:flex;align-items:center;padding:2px 2px 0 12px;min-height:44px}
+.ita .atama h2{font-size:15px;font-weight:800;letter-spacing:.1em;white-space:nowrap}
+.dan{display:flex;flex:1;gap:2px;overflow-x:auto;scrollbar-width:none}.dan::-webkit-scrollbar{display:none}
+.dan button{flex:none;height:44px;padding:0 10px;font-weight:700;font-size:13.5px;letter-spacing:.06em;color:var(--usu);position:relative;white-space:nowrap}
+.dan button[aria-selected=true]{color:var(--kin2)}.dan button[aria-selected=true]::after{content:"";position:absolute;left:10px;right:10px;bottom:6px;height:1.5px;background:linear-gradient(90deg,#95713A,#F0CE7E,#95713A)}
+.ita .naka{padding:4px 12px 13px;max-height:min(34vh,290px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#565064 transparent;-webkit-overflow-scrolling:touch}
+.gyou{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:7px}
+.nagare{display:grid;grid-auto-flow:column;grid-template-rows:44px 44px;grid-auto-columns:max-content;gap:7px;overflow-x:auto;margin:0 -12px;padding:0 12px;scrollbar-width:none;overscroll-behavior-x:contain;scroll-snap-type:x proximity}.nagare::-webkit-scrollbar{display:none}.nagare .te{scroll-snap-align:start;scroll-margin-left:12px;min-width:104px;padding:5px 12px;white-space:nowrap}.nagare.mochi{display:flex;flex-wrap:wrap}.nagare.mochi .te{flex:1 0 auto;max-width:190px}
+.dare{display:flex;align-items:center;gap:7px;margin-bottom:7px;font-size:12px;font-weight:700;color:var(--usu)}.dare .te{flex:0 1 auto;padding:5px 14px}
+.soegaki{margin-top:8px;font-size:12.5px;line-height:1.6;color:#BDB4CF}
+.te{min-height:44px;padding:5px 6px;border-radius:5px;background:linear-gradient(180deg,#2a2640,#1b1830);box-shadow:inset 0 0 0 .8px rgba(232,228,216,.18);font-weight:700;font-size:13px;line-height:1.35;letter-spacing:.03em;transition:transform 90ms ease-out}
+.te:active{transform:scale(.965)}.te[aria-pressed=true]{box-shadow:inset 0 0 0 1.4px var(--kin);color:var(--kin2)}.te[disabled]{opacity:.35}
+.te small{display:block;font-size:12px;font-weight:500;color:var(--usu);letter-spacing:0}
+.sen{margin:11px 0 6px;font-size:12px;font-weight:700;letter-spacing:.14em;color:var(--usu);display:flex;align-items:center;gap:9px}.sen::after{content:"";flex:1;height:.8px;background:rgba(232,228,216,.15)}.sen:first-child{margin-top:2px}
+.kaog{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:7px 5px;justify-items:center}
+.kaog div{display:flex;flex-direction:column;align-items:center;font-size:12px;line-height:1.35;gap:2px}
+.kimeru{position:sticky;bottom:-13px;margin:10px -12px -13px;padding:10px 12px 13px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:linear-gradient(180deg,rgba(17,15,30,0),#14122a 22%)}
+.kimeru.soe{padding-top:30px;background:linear-gradient(180deg,rgba(17,15,30,0),#14122a 26px)}.kimeru .soegaki{flex:1 0 100%;margin:0;color:#E8E4D8}.kimeru .soegaki+.soegaki{margin-top:-6px}.kimeru .oshi{min-width:0;flex:1;height:44px}.kimeru .oshi>span{padding:0 8px;font-size:14px;letter-spacing:.1em;text-indent:.1em}
+.take{display:flex;align-items:center;gap:10px;min-height:44px}.take label{font-weight:700;font-size:13px;white-space:nowrap}.take output{min-width:66px;text-align:right;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;min-width:0;height:44px;-webkit-appearance:none;appearance:none;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:4px;background:linear-gradient(90deg,#95713A,#F0CE7E)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-11.5px;border-radius:50%;background:radial-gradient(circle at 50% 32%,#F6F2E6,#CFC8B6);box-shadow:0 2px 6px rgba(0,0,0,.6)}
+input[type=range]::-moz-range-track{height:3px;background:#D9A94C}input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:#E8E4D8}
+.kiri{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;font-size:14px;cursor:pointer}
+.kiri input{position:absolute;opacity:0;width:44px;height:26px}.kiri i{flex:none;width:44px;height:26px;border-radius:999px;background:#2C2838;box-shadow:inset 0 0 0 .8px rgba(232,228,216,.3);position:relative;transition:.2s var(--de)}
+.kiri i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--usu);transition:.2s var(--de)}
+.kiri input:checked+i{background:#6A4E22}.kiri input:checked+i::after{left:21px;background:var(--kin2)}.kiri input:focus-visible+i{outline:2px solid var(--kin2);outline-offset:2px}
+.heyaG{display:flex;gap:8px;overflow-x:auto;margin:0 -12px 9px;padding:2px 12px;scrollbar-width:none;overscroll-behavior-x:contain}.heyaG::-webkit-scrollbar{display:none}.heyaG button{flex:none;width:94px}
+.heyaG button{border-radius:5px;overflow:hidden;background:#1B1B2E;font-size:12px;font-weight:700;line-height:1.3;box-shadow:inset 0 0 0 .8px rgba(232,228,216,.18)}.heyaG button[aria-pressed=true]{box-shadow:0 0 0 2px var(--kin);color:var(--kin2)}
+.heyaG b{display:block;height:64px;background:#1a1731 center 62%/cover}.heyaG span{display:block;padding:5px 4px 6px}
+
+/* かぶせ（写し・手引き・問いかけ） */
+.kabuse{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(var(--su) + 14px) calc(var(--sm) + 16px) calc(var(--ss) + 16px) calc(var(--sh) + 16px);background:rgba(9,8,18,.88);animation:usu .2s ease-out}
+@keyframes usu{from{opacity:0}}
+.habutae{position:relative;width:100%;max-width:400px;max-height:100%;overflow-y:auto;padding:26px 22px 22px;border-radius:5px;background:radial-gradient(ellipse 220% 220% at 50% -30%,#24203e,#181432 42%,#110f1e);box-shadow:0 18px 44px rgba(0,0,0,.7),0 4px 14px rgba(0,0,0,.5),0 0 0 .8px rgba(232,228,216,.16);animation:itaD .28s var(--de)}
+.habutae>.maru{position:absolute;right:4px;top:4px}
+.midashi{font-size:20px;font-weight:800;letter-spacing:.2em;text-indent:.2em;text-align:center;line-height:1.5;background:linear-gradient(180deg,#FFF9E6,#F2D88E 40%,#CFA040 80%,#96692A);-webkit-background-clip:text;background-clip:text;color:transparent}
+.habutae p{margin-top:10px;font-size:14px;line-height:1.85;text-wrap:pretty;word-break:auto-phrase}.habutae ol{margin:12px 0 0;padding-left:0;list-style:none;counter-reset:n}
+.nb{display:inline-block}
+.habutae li{counter-increment:n;position:relative;padding-left:34px;min-height:26px;margin-top:9px;line-height:1.7}.habutae li::before{content:counter(n,cjk-ideographic);position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;color:var(--kin2);box-shadow:inset 0 0 0 1px #95713A}
+.habutae .oshi{width:100%;margin-top:16px}.habutae .oshi+.oshi{margin-top:9px}
+.habutae h3{margin-top:18px;font-size:14px;font-weight:800;letter-spacing:.1em;color:var(--kin2)}.habutae .chii{font-size:12.5px;color:#BDB4CF;line-height:1.75}
+.habutae .moji{display:block;min-height:44px;font-size:12.5px;color:#BDB4CF;text-align:left;text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(217,169,76,.6)}.habutae textarea{display:block;width:100%;margin-top:8px;padding:8px;border:0;border-radius:4px;background:#131320;color:#E8E4D8;font:12px/1.5 ui-monospace,Menlo,monospace;-webkit-user-select:text;user-select:text}
+.habutae .gyo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+#utsushi .e{position:relative;flex:0 1 auto;min-height:0;display:flex;animation:utsuD .34s var(--de)}
+@keyframes utsuD{from{opacity:0;transform:translateY(16px) rotate(-1.2deg) scale(.97)}}
+#utsushi img,#utsushi video{display:block;max-width:100%;max-height:calc(100vh - 248px - var(--su) - var(--ss));max-height:calc(100dvh - 248px - var(--su) - var(--ss));border-radius:4px;box-shadow:0 0 0 1px rgba(217,169,76,.6),0 14px 38px rgba(0,0,0,.7);-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
+#utsushi .shi{width:100%;max-width:340px;display:flex;flex-direction:column;align-items:center;gap:8px}#utsushi .shi .oshi{width:100%}
+.futatsu{display:flex;justify-content:center;gap:4px 22px;flex-wrap:wrap}.narabu{width:100%;display:flex;gap:8px}.narabu .oshi{flex:1;min-width:0;height:44px}.narabu .oshi>span{padding:0 6px}#utsushi .shi p{font-size:12.5px;color:#BDB4CF;text-align:center;line-height:1.6}
+#maku{position:absolute;inset:0;z-index:8;background:#0a0914;opacity:0;pointer-events:none}#maku.sha{animation:sha .26s linear}@keyframes sha{0%,100%{opacity:0}22%,46%{opacity:.9}}
+#shirabe{position:absolute;z-index:9;left:8px;top:calc(var(--su) + 56px);font:12px/1.45 ui-monospace,Menlo,monospace;color:#F0CE7E;background:rgba(10,9,20,.72);padding:6px 8px;border-radius:4px;white-space:pre;pointer-events:none}
+#ten{position:absolute;inset:0;z-index:3;pointer-events:none;width:100%;height:100%}
+
+/* 横に広い画面: えらぶ板・しぐさの板は右に寄せ、御霊を隠さない */
+@media (min-width:640px) and (min-aspect-ratio:1/1){
+ #kaimaku .shita{left:auto;right:5vw;bottom:auto;top:50%;transform:translateY(-50%);width:min(440px,46vw);padding:26px 28px 20px;border-radius:5px;background:radial-gradient(ellipse 220% 220% at 50% -30%,rgba(36,32,62,.95),rgba(24,20,50,.95) 42%,rgba(17,15,30,.95));box-shadow:0 18px 44px rgba(0,0,0,.6),0 0 0 .8px rgba(232,228,216,.16)}
+ #kaimaku h1{left:calc(var(--sh) + 5vw);top:9vh}
+ #kaimaku .retsu{--u:0px;--s:0px;width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));max-height:clamp(100px,calc(100vh - 380px),290px);overflow-y:auto;overflow-x:hidden;padding:3px 3px 8px;scrollbar-width:none;scroll-snap-type:none;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(transparent,#000 var(--u),#000 calc(100% - var(--s)),transparent);mask-image:linear-gradient(transparent,#000 var(--u),#000 calc(100% - var(--s)),transparent)}
+ #kaimaku .retsu.ueni{--u:30px}#kaimaku .retsu.shitani{--s:44px}#kaimaku .kao{width:auto;height:auto;aspect-ratio:1}
+ .ita{left:auto;right:calc(var(--sm) + 14px);bottom:calc(var(--ss) + 14px);margin:0;width:min(400px,44vw);max-width:none;max-height:calc(100% - var(--su) - 76px);display:flex;flex-direction:column}
+ .ita[hidden]{display:none}.ita .atama{flex:none}.ita .naka{max-height:none;flex:0 1 auto;min-height:0}
+ .nagare{grid-auto-flow:row;grid-template-rows:none;grid-auto-rows:44px;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));overflow:visible}.nagare.uta{grid-template-columns:repeat(auto-fill,minmax(164px,1fr))}
+ .heyaG{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible;margin:0 0 9px;padding:2px 0}.heyaG button{width:auto}
 }
-*{box-sizing:border-box}
-html,body{height:100%}
-body{
-  margin:0; background:var(--yoi); color:var(--geppaku);
-  font-family:var(--gothic); font-size:15px; line-height:1.7;
-  -webkit-text-size-adjust:100%; touch-action:manipulation; overflow:hidden;
-  -webkit-tap-highlight-color:transparent;
+@media (min-width:720px) and (min-height:560px){#kaimaku h1 .dai{font-size:64px}#kaimaku h1 .soe{font-size:17px}}
+/* 縦に長い大きな画面（iPad を縦に）: 並びは電話と同じで、すこし大きく */
+@media (min-width:640px) and (max-aspect-ratio:1/1){
+ .nafuda,.michi{max-width:600px}#kaimaku .oshi.omo,#kaimaku .oshi.shizu{max-width:400px}#kaimaku h1{left:6vw;top:5vh}.kao{width:72px;height:72px}
+ .nafuda h2{font-size:32px}.nafuda .copy{font-size:15px;min-height:49px}.nafuda .kyou,.nafuda .yomi{font-size:13.5px}.dekiru{font-size:14px}.kotowari{font-size:13px}
+ #tsuge>span{font-size:16px;padding:9px 18px}
+ #dougu .yoko{max-width:560px;grid-template-columns:96px 1fr 96px}.hi{width:92px;height:76px}.hi svg{width:36px;height:36px}.hi span{font-size:14.5px}#dougu .rokuB{font-size:16px;bottom:calc(var(--ss) + 112px)}
+ .ita{max-width:640px;bottom:calc(var(--ss) + 118px)}.ita .atama{min-height:52px;padding-left:16px}.ita .atama h2{font-size:18px}.ita .naka{padding:6px 18px 18px;max-height:min(36vh,420px)}
+ .dan button{height:52px;padding:0 16px;font-size:16.5px}.te{font-size:15.5px;min-height:52px}.te small{font-size:13px}.nagare{grid-template-rows:52px 52px;gap:9px;margin:0 -18px;padding:0 18px}.nagare .te{min-width:132px}.nagare.mochi .te{max-width:230px}
+ .sen{font-size:13.5px}.kaog{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:12px 8px}.kaog div{font-size:14px}.kiri{font-size:16px}.take label,.take output{font-size:15px}
+ .heyaG{margin:0 -18px 12px;padding:2px 18px}.heyaG button{width:128px;font-size:14px}.heyaG b{height:88px}.kimeru{margin:12px -18px -18px;padding:12px 18px 18px;bottom:-18px}.kimeru .oshi{height:52px}.kimeru .oshi>span{font-size:16px}
+ .habutae{max-width:520px;padding:34px 34px 30px}.habutae p{font-size:16px}.habutae li{font-size:16px}.habutae .chii{font-size:14px}.midashi{font-size:24px}}
+/* 端末の窓でないときだけ、スマホへの印を出す */
+@media (min-width:720px) and (min-height:640px) and (min-aspect-ratio:1/1) and (hover:hover) and (pointer:fine){
+ #kaimaku .retsu{max-height:clamp(100px,calc(100vh - 500px),290px)}
+ #kaimaku .qr{display:flex;align-items:center;gap:14px;margin-top:14px;padding-top:14px;border-top:.8px solid rgba(232,228,216,.16);width:100%;font-size:13px;line-height:1.7}
+ #kaimaku .qr svg{flex:none;width:92px;height:92px;padding:7px;background:#E8E4D8;border-radius:4px;stroke:none;fill:#131320}
 }
-#app{position:fixed; inset:0; display:flex; flex-direction:column; background:var(--yoi)}
-
-/* ── 場 ── */
-#ba{position:relative; flex:1 1 auto; min-height:0; overflow:hidden; background:var(--yoi)}
-#cam{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none}
-#cam.on{display:block}
-#yami{position:absolute; inset:0; background:radial-gradient(120% 78% at 50% 96%, #1B1B2E 0%, #131320 60%)}
-#yami.off{display:none}
-model-viewer{position:absolute; inset:0; width:100%; height:100%; background-color:transparent; --poster-color:transparent; outline:none}
-
-/* ── 場の上の札 ── */
-#kamae{position:absolute; left:12px; right:12px; top:calc(12px + env(safe-area-inset-top,0px));
-  display:flex; align-items:flex-start; justify-content:space-between; gap:10px; pointer-events:none}
-#nafuda{background:rgba(19,19,32,.70); border:1px solid rgba(217,169,76,.34); border-radius:5px;
-  padding:6px 11px 8px; max-width:14em; backdrop-filter:blur(6px)}
-#nafuda .n{font-family:var(--mincho); font-size:19px; font-weight:700; letter-spacing:.06em; line-height:1.25}
-#nafuda .t{font-size:12px; color:var(--kin); letter-spacing:.12em; margin-top:2px}
-.marui{pointer-events:auto; flex:0 0 auto; width:44px; height:44px; border-radius:5px;
-  background:rgba(19,19,32,.70); border:1px solid rgba(217,169,76,.34); color:var(--kin-hi);
-  font-size:17px; line-height:1; cursor:pointer; backdrop-filter:blur(6px)}
-.marui[aria-expanded="true"]{background:var(--kin-hi); color:var(--kin-ink); border-color:var(--kin-hi)}
-
-#shirase{position:absolute; left:50%; bottom:16px; transform:translateX(-50%);
-  background:rgba(19,19,32,.86); border:1px solid rgba(217,169,76,.34); border-radius:5px;
-  padding:8px 14px; font-size:13px; color:var(--geppaku); white-space:nowrap; max-width:92%;
-  overflow:hidden; text-overflow:ellipsis; pointer-events:none; opacity:0; transition:opacity .25s}
-#shirase.on{opacity:1}
-
-/* ── 帳 ── */
-#tobari{flex:0 0 auto; background:var(--yoi-hi); border-top:1px solid rgba(217,169,76,.32);
-  padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px)); display:flex; flex-direction:column; gap:9px}
-.retsu{display:flex; gap:8px; padding:0 12px}
-#hashira{gap:7px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; padding-bottom:2px}
-#hashira::-webkit-scrollbar{display:none}
-.fuda{flex:0 0 auto; cursor:pointer; background:var(--yoi); color:var(--geppaku);
-  border:1px solid rgba(157,147,181,.30); border-radius:5px; padding:6px 11px 7px; min-height:48px;
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; font-family:var(--gothic)}
-.fuda .n{font-family:var(--mincho); font-size:16px; font-weight:700; letter-spacing:.06em; white-space:nowrap}
-.fuda .k{font-size:12px; color:var(--sub); letter-spacing:.04em; white-space:nowrap}
-.fuda[aria-pressed="true"]{border-color:var(--kin-hi); background:#20203a}
-.fuda[aria-pressed="true"] .n{color:var(--kin-hi)}
-.oshi{cursor:pointer; border-radius:5px; min-height:48px; padding:0 13px; font-family:var(--gothic);
-  font-size:14px; font-weight:700; letter-spacing:.03em; display:flex; align-items:center;
-  justify-content:center; gap:6px; border:1px solid rgba(157,147,181,.30); background:var(--yoi); color:var(--geppaku)}
-.oshi.kin{background:var(--kin-hi); color:var(--kin-ink); border-color:var(--kin-hi)}
-.oshi.hiroi{flex:1 1 auto}
-.oshi[disabled]{opacity:.4; cursor:default}
-.oshi[aria-pressed="true"]{background:var(--kin-hi); color:var(--kin-ink); border-color:var(--kin-hi)}
-.fuda:focus-visible,.oshi:focus-visible,.marui:focus-visible{outline:2px solid var(--kin-hi); outline-offset:2px}
-#take .ji{font-family:var(--mincho); font-size:16px; font-variant-numeric:tabular-nums}
-
-/* ── 手引き ── */
-#tebiki{position:absolute; left:12px; right:12px; top:calc(64px + env(safe-area-inset-top,0px)); bottom:12px;
-  background:rgba(19,19,32,.96); border:1px solid rgba(217,169,76,.34); border-radius:10px;
-  padding:15px 16px; overflow-y:auto; display:none; backdrop-filter:blur(10px)}
-#tebiki.on{display:block}
-#tebiki h2{font-family:var(--mincho); font-size:17px; font-weight:700; letter-spacing:.1em; margin:0 0 10px; color:var(--kin-hi)}
-#tebiki h3{font-family:var(--mincho); font-size:14px; font-weight:700; letter-spacing:.06em; margin:16px 0 5px; color:var(--kin)}
-#tebiki p,#tebiki li{font-size:13px; line-height:1.75; margin:0 0 7px; color:var(--geppaku)}
-#tebiki ol{margin:0; padding-left:1.3em}
-#tebiki .komakai{font-size:12px; color:var(--sub); line-height:1.7}
-#tebiki a{color:var(--kin); text-decoration:none; border-bottom:1px solid rgba(217,169,76,.4)}
-#tebiki footer{margin-top:16px; padding-top:12px; border-top:1px solid rgba(157,147,181,.18); font-size:12px; color:var(--sub); line-height:1.7}
-
-/* ── 道しるべ（ARへ渡す前） ── */
-#shirube{position:absolute; inset:0; background:rgba(19,19,32,.94); display:none;
-  align-items:center; justify-content:center; padding:18px; backdrop-filter:blur(8px)}
-#shirube.on{display:flex}
-#shirube .fumi{background:var(--yoi-hi); border:1px solid rgba(217,169,76,.34); border-radius:10px;
-  padding:18px 18px 16px; max-width:360px; width:100%}
-#shirube h3{font-family:var(--mincho); font-size:17px; font-weight:700; letter-spacing:.08em;
-  color:var(--kin-hi); margin:0 0 10px}
-#shirube p{font-size:13px; line-height:1.8; margin:0 0 10px; color:var(--geppaku)}
-#shirube .kae{display:inline-block; font-weight:700; color:var(--kin-hi);
-  border:1px solid rgba(217,169,76,.5); border-radius:4px; padding:1px 7px; margin:0 1px}
-#shirube .komakai{font-size:12px; color:var(--sub); line-height:1.7}
-#shirube .retsu{padding:0; margin-top:14px}
-#shirube .yameru{display:block; width:100%; margin-top:11px; background:none; border:0;
-  color:var(--sub); font-family:var(--gothic); font-size:12px; text-decoration:underline;
-  cursor:pointer; padding:6px; min-height:32px}
-
-#kobami{position:absolute; inset:0; background:rgba(19,19,32,.94); display:none;
-  align-items:center; justify-content:center; padding:18px; backdrop-filter:blur(8px); overflow-y:auto}
-#kobami.on{display:flex}
-#kobami .fumi{background:var(--yoi-hi); border:1px solid rgba(224,86,47,.42); border-radius:10px;
-  padding:18px 18px 16px; max-width:360px; width:100%}
-#kobami h3{font-family:var(--mincho); font-size:17px; font-weight:700; letter-spacing:.08em;
-  color:var(--shokko); margin:0 0 10px}
-#kobami p{font-size:13px; line-height:1.8; margin:0 0 10px; color:var(--geppaku)}
-#kobami ol{margin:0 0 10px; padding-left:1.25em}
-#kobami li{font-size:13px; line-height:1.85; color:var(--geppaku); margin-bottom:3px}
-#kobami .kae{display:inline-block; font-weight:700; color:var(--kin-hi);
-  border:1px solid rgba(217,169,76,.5); border-radius:4px; padding:1px 7px; margin:0 1px}
-#kobami .komakai{font-size:12px; color:var(--sub); line-height:1.7}
-#kobami .retsu{padding:0; margin-top:14px}
-
-/* ── 撮った一枚 ── */
-#ichimai{position:absolute; inset:0; background:rgba(19,19,32,.97); display:none;
-  flex-direction:column; align-items:center; justify-content:center; gap:13px; padding:16px}
-#ichimai.on{display:flex}
-#ichimai img{max-width:100%; max-height:70%; border-radius:5px; border:1px solid rgba(217,169,76,.34)}
-#ichimai p{margin:0; font-size:13px; color:var(--sub); text-align:center; line-height:1.7}
-#ichimai .retsu{padding:0; width:100%; max-width:340px}
-
-@media (prefers-reduced-motion:reduce){*{transition:none !important}}
+@media (max-height:700px) and (max-width:639px),(max-height:500px){.dekiru{display:none}}
+@media (max-height:600px) and (max-width:639px){.nafuda{min-height:74px}.nafuda .copy{-webkit-line-clamp:1;min-height:21px}#kaimaku .shita{padding-top:30px}.kao{width:52px;height:52px}}
+/* 電話を横に */
+@media (max-height:500px) and (min-aspect-ratio:1/1){
+ #kaimaku h1{top:calc(var(--su) + 14px);left:calc(var(--sh) + 18px)}#kaimaku h1 .dai{font-size:42px}
+ #kaimaku .shita{right:calc(var(--sm) + 60px);padding:12px 18px 10px}.nafuda{min-height:0}.nafuda h2{font-size:22px}.nafuda .copy{-webkit-line-clamp:2;min-height:0}
+ #kaimaku .retsu{display:flex;overflow-x:auto;overflow-y:hidden;max-height:none;-webkit-mask-image:none;mask-image:none}#kaimaku .kao{width:60px;height:60px}
+ #kaimaku .oshi.omo{height:46px}#kaimaku .oshi.shizu{height:44px;margin-top:7px}.kotowari{margin-top:7px}
+ #dougu{padding-top:14px;padding-bottom:calc(var(--ss) + 6px)}#dougu .oku{gap:5px}#dougu .oku .oshi{height:46px}#dougu .oku .retsu{display:none}
+ #utsushi{flex-direction:row!important;gap:26px!important}#utsushi img,#utsushi video{max-width:52vw;max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px)}#utsushi .shi{width:min(300px,34vw)}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
-<div id="app">
-  <div id="ba">
-    <video id="cam" playsinline autoplay muted></video>
-    <div id="yami"></div>
-    <model-viewer id="mv" alt="御霊の3Dモデル"
-      camera-controls touch-action="none" disable-tap interaction-prompt="none"
-      shadow-intensity="1.15" shadow-softness="0.7"
-      environment-image="neutral" exposure="1.05"
-      autoplay animation-name="idle"
-      camera-orbit="10deg 75deg 180%"
-      min-camera-orbit="auto auto 60%" max-camera-orbit="auto auto 500%"
-      ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed">
-      <!-- 既定の差し口を自前で塞ぐ（英語の錠剤型ARボタンと進捗バーが実機でだけ出るため。
-           「机に置く」は帳の側にあり、読み込み中は #shirase が告げる） -->
-      <button slot="ar-button" hidden aria-hidden="true"></button>
-      <div slot="progress-bar" hidden aria-hidden="true"></div>
-    </model-viewer>
+<main id="ne">
+ <canvas id="ba" tabindex="0" aria-label="御霊が立つ場所。左右の矢印で向きを変え、Enter で触れます"></canvas>
+ <canvas id="ten" hidden></canvas>
 
-    <div id="kamae">
-      <div id="nafuda"><div class="n" id="na-n">栞</div><div class="t" id="na-t">道しるべの御霊</div></div>
-      <button class="marui" id="tebiki-btn" aria-expanded="false" aria-controls="tebiki" title="手引き">≡</button>
-    </div>
+ <header id="ue">
+  <button class="maru" id="modoru" aria-label="はじめの画面へ戻る" hidden><i><svg width="18" height="18" viewBox="0 0 24 24"><path d="M14.5 5 8 12l6.5 7"/></svg></i></button>
+  <div id="tsuge" role="status" aria-live="polite"></div>
+  <div id="yomiage" aria-live="polite"></div>
+  <button class="maru" id="chouB" aria-label="手引きと設定"><i><svg width="18" height="18" viewBox="0 0 24 24"><path d="M5 7.5h14M5 12h10M5 16.5h14"/></svg></i></button>
+ </header>
 
-    <div id="shirase" role="status"></div>
-
-    <div id="tebiki" role="region" aria-label="手引き">
-      <h2>よ り し ろ</h2>
-      <p>御霊が宿る器を「依代」といいます。この道具では、<strong>いまカメラが映している場所</strong>がその器になります。</p>
-      <h3>使い方</h3>
-      <ol>
-        <li><strong>カメラを許す</strong>を押す（端末が問いかけてきます）</li>
-        <li>机や棚にカメラを向ける</li>
-        <li>下の列から御霊を選ぶ（14柱）</li>
-        <li>指でなぞると向きが変わり、つまむと寄れます</li>
-        <li><strong>一枚撮る</strong>で写真に残せます</li>
-      </ol>
-      <h3>丈（たけ）</h3>
-      <p>置物の背丈を 15 / 20 / 30cm から選べます。<strong>この丈は「机に置く」（AR）でもそのまま使われます</strong>——端末のARは実寸で置くので、選んだ背丈のまま現れます。</p>
-      <h3>この画面は「覗き窓」です</h3>
-      <p>御霊は<strong>画面に留まります</strong>。端末を動かすと一緒に付いてきます——机を認識してそこへ固定しているのではなく、カメラの絵に重ねているだけだからです。<strong>向けて・指で合わせて・撮る</strong>ための窓だと思ってください。</p>
-      <h3>机に置く（AR）</h3>
-      <p><strong>本当にその場へ固定したいときはこちら。</strong>iPhone / iPad は <strong>ARKit</strong>（AR Quick Look）、Android は Scene Viewer という<strong>端末に元から入っている本物のAR</strong>へ渡します。平面を探して、歩き回っても同じ場所に立ち続けます。ブラウザにできる真似ではないので、いちばん正確な道を借りています。</p>
-      <p class="komakai"><strong>開いたら、画面の上の「AR」に切り替えてください。</strong>最初は「オブジェクト」（白い部屋で眺める表示）になっていることがあります。<br>
-      向こうはOSの画面なので、しぐさの切り替えはできません。丈は選んだままです。</p>
-      <h3>うまくいかないとき</h3>
-      <p class="komakai"><strong>「カメラが他で使われています」と出たとき</strong>——iPhone は撮影の口をひとつしか開けません。この頁を開いた<strong>別のタブ</strong>や、カメラを使うアプリを閉じてから、もう一度押してください。<br>
-      カメラが始まらないときは、ブラウザの設定でこのサイトのカメラを「許可」にしてください。Safari なら アドレス欄の「ぁあ」→ Webサイトの設定 → カメラ。<br>
-      御霊が出てこないときは、素材蔵（<code>kura.vibe.co.jp</code>）に届いていません。通信を確かめてもう一度押してください。</p>
-      <h3>検め</h3>
-      <p class="komakai">版: <strong id="han">—</strong><br>
-      <span id="shirabe-cam">撮影の器: 調べ中</span><br>
-      <span id="shirabe-ima">いまの掴み: —</span></p>
-      <footer>
-        『月蝕綺譚 -Luna Occulta-』(Studio VIBE / CryptoNinja 外伝) の<strong>二次創作</strong>です。<strong>公式とは関係ありません。</strong><br>
-        御霊の3Dモデルは素材蔵 <a href="https://kura.vibe.co.jp/" target="_blank" rel="noopener">kura.vibe.co.jp</a> から実行時に読み込んでいます（<strong>3Dフィギュア＝シャックさん作</strong>）。この道具は原本を1つも持ちません。<br>
-        <a href="https://vibe.co.jp/luna-occulta/fanworks" target="_blank" rel="noopener">二次創作ガイドライン</a>の範囲で制作。
-      </footer>
-    </div>
-
-    <div id="shirube" role="dialog" aria-modal="true" aria-labelledby="shirube-h">
-      <div class="fumi">
-        <h3 id="shirube-h">iPhone の本物のARを借ります</h3>
-        <p>机や床を見つけて置く仕事は、<strong>iPhone に入っている ARKit</strong> に任せます。
-        ブラウザにできる真似ではないので、<strong>いちばん正確に置ける道</strong>を借りにいきます。</p>
-        <p>開いた画面の上に <span class="kae">オブジェクト</span> と <span class="kae">AR</span> の切り替えがあります。
-        <strong>「AR」を選ぶと</strong>カメラが開いて、歩き回っても同じ場所に立ち続けます。</p>
-        <p class="komakai">丈は選んだまま（いま <span id="shirube-take">20</span>cm）。<br>
-        下に「よりしろ」の帯が出るので、<strong>「よりしろに戻る」</strong>でここへ帰れます（左上の「完了」でも戻れます）。<br>
-        向こうはOSの画面なので、しぐさの切り替えはできません。戻るとカメラは開き直しになります。</p>
-        <div class="retsu">
-          <button class="oshi kin hiroi" id="shirube-go">ARで開く</button>
-          <button class="oshi" id="shirube-no">やめる</button>
-        </div>
-        <button class="yameru" id="shirube-mou">次からは出さずに、すぐARへ渡す</button>
-      </div>
-    </div>
-
-    <div id="kobami" role="dialog" aria-modal="true" aria-labelledby="kobami-h">
-      <div class="fumi">
-        <h3 id="kobami-h">カメラが拒まれています</h3>
-        <p>この端末では、いまこの頁のカメラが<strong>「拒否」</strong>になっています。
-        <strong>一度許すと、次からは訊かれません。</strong></p>
-        <ol>
-          <li>アドレス欄の左にある <span class="kae">ぁあ</span> を押す</li>
-          <li><span class="kae">Webサイトの設定</span> を開く</li>
-          <li><span class="kae">カメラ</span> を <span class="kae">許可</span> にする</li>
-          <li>「完了」を押して、下の <strong>読み込み直す</strong></li>
-        </ol>
-        <p class="komakai">「ぁあ」に出てこないときは、<strong>設定アプリ → Safari → カメラ</strong> を
-        「確認」または「許可」に。<br>
-        カメラを使わなくても、御霊を眺める・向きを変える・丈を変える・<strong>机に置く</strong>（AR）は
-        そのまま使えます。</p>
-        <div class="retsu">
-          <button class="oshi kin hiroi" id="kobami-yomi">読み込み直す</button>
-          <button class="oshi" id="kobami-toji">閉じる</button>
-        </div>
-      </div>
-    </div>
-
-    <div id="ichimai">
-      <img id="ichi-img" alt="撮った一枚">
-      <p id="ichi-ii">長押しして「写真に保存」を選ぶと、端末に残せます。</p>
-      <div class="retsu">
-        <button class="oshi kin hiroi" id="wakachi">保存・共有</button>
-        <button class="oshi hiroi" id="modoru">戻る</button>
-      </div>
-    </div>
+ <section id="kaimaku" aria-label="はじめの画面">
+  <h1><span class="dai">よりしろ</span><span class="soe">御霊を、あなたの机へ。</span></h1>
+  <div class="shita">
+   <div class="nafuda"><p class="kyou" id="kKyou"></p><h2 id="kNa">　</h2><p class="yomi" id="kYomi"></p><p class="copy" id="kCopy"></p></div>
+   <div class="michi"><i id="kMichi"></i></div>
+   <div class="retsu" id="kRetsu" role="listbox" aria-label="御霊を選ぶ"></div>
+   <p class="dekiru">触れると声でこたえ、歌って舞います。写真と動画に残せます</p>
+   <button class="oshi omo" id="hiraku"><span>カメラをひらく</span></button>
+   <button class="oshi shizu" id="heyaE"><span>カメラを使わずに会う</span></button>
+   <p class="kotowari">『月蝕綺譚』の二次創作です。公式とは関係ありません</p>
+   <div class="qr"><!--__QR__--><p>スマホで開くと、あなたの机に立ちます。<br>カメラでこの印を読み取ってください</p></div>
   </div>
+ </section>
 
-  <div id="tobari">
-    <div class="retsu" id="hashira"></div>
-    <div class="retsu">
-      <button class="oshi hiroi" data-shigusa="idle" aria-pressed="true">佇む</button>
-      <button class="oshi hiroi" data-shigusa="bow">辞儀</button>
-      <button class="oshi hiroi" data-shigusa="nod">頷く</button>
-      <button class="oshi" id="take" title="置物の背丈"><span class="ji">20</span>cm</button>
-    </div>
-    <div class="retsu">
-      <button class="oshi kin hiroi" id="cam-btn">カメラを許す</button>
-      <button class="oshi" id="toru" disabled>一枚撮る</button>
-      <button class="oshi" id="ar-btn">机に置く</button>
-    </div>
+ <section id="dougu" aria-label="道具" hidden>
+  <div class="oku" id="okuG" hidden>
+   <div class="retsu" id="oRetsu" role="listbox" aria-label="呼ぶ御霊を選ぶ"></div>
+   <div class="michi" style="margin:0"><i id="oMichi"></i></div>
+   <div class="okuR"><button class="oshi shizu" id="yame" hidden><span>やめる</span></button><button class="oshi omo" id="yobu"><span>ここに呼ぶ</span></button></div>
   </div>
-</div>
+  <div class="yoko" id="iruG" hidden>
+   <button class="hi" id="bMitama" aria-expanded="false" aria-controls="itaM"><svg viewBox="0 0 28 28"><path d="M14.2 2.8c.5 3.6 6.8 6.4 6.8 13.1a7 7 0 0 1-14 0c0-3 1.500-4.800 3-6.700.3 1.600.9 2.500 1.900 3 .200-3.500.500-6.600 2.300-9.400Z"/><path d="M11.300 17.200v1.300M16.700 17.200v1.300"/></svg><span>御霊</span></button>
+   <button id="shatta" aria-label="写真を撮る。長く押すと動画"><i></i><svg viewBox="0 0 82 82"><circle id="rokuM" cx="41" cy="41" r="39" pathLength="100" stroke-dasharray="0 100"/></svg></button>
+   <button class="hi" id="bShigusa" aria-expanded="false" aria-controls="itaS"><svg viewBox="0 0 28 28"><path d="M14 23.500 3.800 10.800a15.500 15.500 0 0 1 20.400 0L14 23.500Z"/><path d="M14 23.500 9 8M14 23.500 14 7.200M14 23.500 19 8M8.300 16.400a9 9 0 0 1 11.400 0"/></svg><span>しぐさ</span></button>
+  </div>
+  <p class="rokuB" id="rokuB" hidden></p>
+ </section>
 
-<script type="module">/*__MODEL_VIEWER__*/</script>
+ <section class="ita" id="itaS" aria-label="しぐさ" hidden>
+  <div class="atama"><div class="dan" id="danS" role="tablist"></div><button class="maru" data-toji aria-label="とじる"><i><svg width="15" height="15" viewBox="0 0 24 24" stroke="#D9A94C" stroke-width="2.200"><path d="m6 6 12 12M18 6 6 18"/></svg></i></button></div>
+  <div class="naka" id="nakaS" role="tabpanel"></div>
+ </section>
+ <section class="ita" id="itaM" aria-label="御霊をえらぶ" hidden>
+  <div class="atama"><h2 id="mDai">御霊をえらぶ</h2><span style="flex:1"></span><button class="maru" data-toji aria-label="とじる"><i><svg width="15" height="15" viewBox="0 0 24 24" stroke="#D9A94C" stroke-width="2.200"><path d="m6 6 12 12M18 6 6 18"/></svg></i></button></div>
+  <div class="naka" id="nakaM"></div>
+ </section>
+
+ <div id="maku" aria-hidden="true"></div>
+ <section class="kabuse" id="utsushi" role="dialog" aria-modal="true" aria-label="撮った写し" hidden>
+  <div class="e" id="uE"></div>
+  <div class="shi">
+   <div class="futatsu" id="uS">
+    <label class="kiri"><input type="checkbox" id="naireB"><i></i>名札を入れる</label>
+    <label class="kiri" id="uKiri"><input type="checkbox" id="kiriB"><i></i>3:4 に切る</label>
+   </div>
+   <button class="oshi omo" id="nokosu"><span>写真に残す</span></button>
+   <button class="oshi shizu" id="uSoto" hidden><span>いつものブラウザでひらく</span></button>
+   <div class="narabu"><button class="oshi shizu" id="miseru" hidden><span>人に見せる</span></button><button class="oshi shizu" id="uToji"><span>もどる</span></button></div>
+   <p id="uHi"></p>
+  </div>
+ </section>
+ <section class="kabuse" id="fumi" role="dialog" aria-modal="true" aria-labelledby="fumiD" hidden><div class="habutae" id="fumiN"></div></section>
+ <pre id="shirabe" hidden></pre>
+</main>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:#131320;color:#E8E4D8">この道具は JavaScript で動きます。設定で有効にしてください。</p></noscript>
 <script>
-"use strict";
-/* ══ 御霊の名簿（公式MCP kitan-lore の list_assets(model3d) / list_spirits の写し） ══ */
-const MITAMA = [
-  {id:"shiori",     asset:"shiori_acbe7e71",     name:"栞",         kana:"しおり",       tag:"道しるべの御霊"},
-  {id:"anne",       asset:"anne_b4ffa1e6",       name:"餡音",       kana:"あんね",       tag:"伊賀・木"},
-  {id:"oto",        asset:"oto_67a89820",        name:"於兎",       kana:"おと",         tag:"甲賀・土"},
-  {id:"nemu",       asset:"nemu_1d0f9d24",       name:"ネム",       kana:"ねむ",         tag:"甲賀・水"},
-  {id:"emma",       asset:"emma_cb4b67e5",       name:"エマ",       kana:"えま",         tag:"甲賀・金"},
-  {id:"xiaolan",    asset:"xiaolan_0ace70d2",    name:"シャオラン", kana:"しゃおらん",   tag:"甲賀・土"},
-  {id:"karma",      asset:"karma_88df613d",      name:"カルマ",     kana:"かるま",       tag:"風魔・火"},
-  {id:"atoza",      asset:"atoza_6e8aa8a6",      name:"アトザ",     kana:"あとざ",       tag:"風魔・金"},
-  {id:"aun",        asset:"aun_4ca789d8",        name:"アウン",     kana:"あうん",       tag:"風魔・土"},
-  {id:"orochi",     asset:"orochi_d95b2dd4",     name:"オロチ",     kana:"おろち",       tag:"風魔・水"},
-  {id:"shiba",      asset:"shiba_6c21fb10",      name:"柴",         kana:"しば",         tag:"雑賀・水"},
-  {id:"sekishusai", asset:"sekishusai_d7c9805e", name:"石舟斎",     kana:"せきしゅうさい", tag:"伊賀・火"},
-  {id:"sasura",     asset:"sasura_1348441c",     name:"サスラ",     kana:"さすら",       tag:"根の国・金"},
-  {id:"tobari",     asset:"tobari_9b65e671",     name:"トバリ",     kana:"とばり",       tag:"根の国・水"},
-];
-const KURA = "https://kura.vibe.co.jp/model3d/";
-const MOTO_TAKE = 1.9;               // 素のモデルの背丈（14柱とも 1.885〜1.901m。実測）
-const TAKE = [15, 20, 30];           // 選べる丈（cm）
-
-const $ = s => document.querySelector(s);
-const mv = $("#mv"), cam = $("#cam"), yami = $("#yami");
-
-function tsugeru(s, nagai){
-  const e = $("#shirase");
-  e.textContent = s; e.classList.add("on");
-  clearTimeout(tsugeru.t);
-  tsugeru.t = setTimeout(() => e.classList.remove("on"), nagai || 2600);
-}
-function oboeru(k, v){ try{ localStorage.setItem("yorishiro." + k, v); }catch(e){} }
-function omoidasu(k){ try{ return localStorage.getItem("yorishiro." + k); }catch(e){ return null; } }
-
-/* ══ 丈を当てる ══
-   GLB の JSON 区画に、場面の根をまとめて包む「拡縮の節」を1つ足す。
-   骨（joint）も同じ節の下に入るので、皮つきのモデルでも丈が正しく効く。 */
-function takeWoAteru(buf, bairitsu){
-  const dv = new DataView(buf);
-  if(dv.getUint32(0, true) !== 0x46546C67) throw new Error("glTF ではありません");
-  const zentai = dv.getUint32(8, true);
-  let off = 12, jAt = 0, jLen = 0, bAt = 0, bLen = 0;
-  while(off + 8 <= zentai){
-    const len = dv.getUint32(off, true), rui = dv.getUint32(off + 4, true);
-    if(rui === 0x4E4F534A){ jAt = off + 8; jLen = len; }
-    else if(rui === 0x004E4942){ bAt = off + 8; bLen = len; }
-    off += 8 + len;
-  }
-  if(!jLen) throw new Error("JSON 区画がありません");
-  const j = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, jAt, jLen)));
-  const ba = j.scenes[j.scene || 0];
-  j.nodes.push({name:"yorishiro_take", scale:[bairitsu, bairitsu, bairitsu], children: ba.nodes.slice()});
-  ba.nodes = [j.nodes.length - 1];
-
-  const jb = new TextEncoder().encode(JSON.stringify(j));
-  const jPad = (4 - (jb.length % 4)) % 4;
-  const bPad = bLen ? (4 - (bLen % 4)) % 4 : 0;
-  const size = 12 + 8 + jb.length + jPad + (bLen ? 8 + bLen + bPad : 0);
-  const out = new ArrayBuffer(size), o = new DataView(out), u = new Uint8Array(out);
-  o.setUint32(0, 0x46546C67, true); o.setUint32(4, 2, true); o.setUint32(8, size, true);
-  o.setUint32(12, jb.length + jPad, true); o.setUint32(16, 0x4E4F534A, true);
-  u.set(jb, 20); u.fill(0x20, 20 + jb.length, 20 + jb.length + jPad);
-  if(bLen){
-    const at = 20 + jb.length + jPad;
-    o.setUint32(at, bLen + bPad, true); o.setUint32(at + 4, 0x004E4942, true);
-    u.set(new Uint8Array(buf, bAt, bLen), at + 8);
-  }
-  return out;
-}
-
-/* ══ 御霊を呼ぶ ══ */
-const kura = new Map();      // 素の GLB を控えておく（丈を変えても取り直さない）
-let ima = MITAMA[0], takeIdx = 1, urlIma = null;
-
-async function toriyoseru(m){
-  if(kura.has(m.id)) return kura.get(m.id);
-  const r = await fetch(KURA + m.asset + ".glb", {mode:"cors", cache:"force-cache"});
-  if(!r.ok) throw new Error("素材蔵が " + r.status + " を返しました");
-  const b = await r.arrayBuffer();
-  kura.set(m.id, b);
-  return b;
-}
-
-function obi(m){                      // AR Quick Look の下に出る帯（Appleの仕組み）
-  const e = encodeURIComponent;
-  return "#checkoutTitle=" + e("よりしろ")
-       + "&checkoutSubtitle=" + e(m.name + " ／ 月蝕綺譚 二次創作")
-       + "&price=" + e("丈 " + TAKE[takeIdx] + "cm")
-       + "&callToAction=" + e("よりしろに戻る")
-       + "&canonicalWebPageURL=" + e(location.origin + location.pathname);
-}
-
-async function yobu(m, shizuka){
-  ima = m;
-  $("#na-n").textContent = m.name;
-  $("#na-t").textContent = m.tag;
-  document.querySelectorAll("#hashira .fuda").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === m.id)));
-  oboeru("mitama", m.id);
-  if(!shizuka) tsugeru(m.name + " を呼んでいます…", 8000);
-  try{
-    const moto = await toriyoseru(m);
-    const b = takeWoAteru(moto, (TAKE[takeIdx] / 100) / MOTO_TAKE);
-    if(urlIma) URL.revokeObjectURL(urlIma);
-    urlIma = URL.createObjectURL(new Blob([b], {type:"model/gltf-binary"}));
-    mv.src = urlIma + obi(m);      // # は Quick Look へ写される（模型の読み込みには影響しない）
-    mv.setAttribute("animation-name", "idle");
-    document.querySelectorAll("[data-shigusa]").forEach(b2 => {
-      const on = b2.dataset.shigusa === "idle";
-      b2.setAttribute("aria-pressed", String(on));
-    });
-    if(!shizuka) tsugeru(m.name + "・丈 " + TAKE[takeIdx] + "cm");
-  }catch(e){
-    tsugeru("呼べませんでした（" + e.message + "）", 5200);
-  }
-}
-
-const retsu = $("#hashira");
-MITAMA.forEach(m => {
-  const b = document.createElement("button");
-  b.className = "fuda"; b.dataset.id = m.id; b.type = "button";
-  b.setAttribute("aria-pressed", "false");
-  b.innerHTML = '<span class="n"></span><span class="k"></span>';
-  b.children[0].textContent = m.name; b.children[1].textContent = m.kana;
-  b.addEventListener("click", () => { yobu(m); b.scrollIntoView({block:"nearest", inline:"center", behavior:"smooth"}); });
-  retsu.appendChild(b);
-});
-
-/* ══ しぐさ ══ */
-document.querySelectorAll("[data-shigusa]").forEach(b => {
-  b.addEventListener("click", () => {
-    mv.setAttribute("animation-name", b.dataset.shigusa);
-    try{ mv.currentTime = 0; mv.play(); }catch(e){}
-    document.querySelectorAll("[data-shigusa]").forEach(x => {
-      x.setAttribute("aria-pressed", String(x === b));
-    });
-  });
-});
-
-/* ══ 丈 ══ */
-$("#take").addEventListener("click", () => {
-  takeIdx = (takeIdx + 1) % TAKE.length;
-  $("#take .ji").textContent = String(TAKE[takeIdx]);
-  oboeru("take", String(takeIdx));
-  yobu(ima, true);
-  tsugeru("丈 " + TAKE[takeIdx] + "cm");
-});
-
-/* ══ カメラ ══
-   iOS は撮影の口をひとつしか開けない。頁を離れるとき（ARへ渡す・裏に回る）に
-   必ず手放さないと、戻ってきたときに自分で自分を塞いで AbortError になる。 */
-let nagare = null, modosu = false;
-
-const SEIYAKU = [
-  {video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false},
-  {video:{facingMode:{ideal:"environment"}}, audio:false},
-  {video:true, audio:false},
-];
-
-function machi(yakusoku, ms){          // 返らない約束に見切りをつける
-  let t;
-  return Promise.race([
-    yakusoku.finally(() => clearTimeout(t)),
-    new Promise((_, rej) => { t = setTimeout(() => {
-      const e = new Error("返事が無い"); e.name = "TimeoutError"; rej(e);
-    }, ms); }),
-  ]);
-}
-
-async function tsukamu(){
-  let saigo = null;
-  for(let i = 0; i < SEIYAKU.length; i++){
-    try{ return await machi(navigator.mediaDevices.getUserMedia(SEIYAKU[i]), 8000); }
-    catch(e){
-      saigo = e;
-      // 許し・問いかけが出ない、の2つは待っても変わらない
-      if(e.name === "NotAllowedError" || e.name === "TimeoutError") throw e;
-      await new Promise(r => setTimeout(r, 500));     // 掴まれている間は待って試し直す
-    }
-  }
-  throw saigo;
-}
-
-function hanasu(){                                    // 撮影の口を手放す
-  if(nagare){ nagare.getTracks().forEach(t => t.stop()); nagare = null; }
-  try{ cam.pause(); }catch(e){}
-  cam.srcObject = null;
-  cam.classList.remove("on"); yami.classList.remove("off");
-  $("#cam-btn").textContent = "カメラを許す"; $("#cam-btn").classList.add("kin");
-  $("#toru").disabled = true;
-}
-
-async function hiraku(shizuka){
-  const btn = $("#cam-btn");
-  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-    tsugeru("この環境ではカメラを開けません（https で開いてください）", 5200); return false;
-  }
-  btn.textContent = "問いかけ中…";
-  try{
-    nagare = await tsukamu();
-    cam.srcObject = nagare; await cam.play();
-    cam.classList.add("on"); yami.classList.add("off");
-    btn.textContent = "カメラを閉じる"; btn.classList.remove("kin");
-    $("#toru").disabled = false;
-    if(!shizuka) tsugeru("机や棚に向けて、指で合わせて撮ってください", 4200);
-    return true;
-  }catch(e){
-    nagare = null; btn.textContent = "カメラを許す";
-    if(e.name === "NotAllowedError" || e.name === "TimeoutError"){ kobamare(); }
-    else tsugeru(
-      (e.name === "AbortError" || e.name === "NotReadableError")
-        ? "カメラが他で使われています。この頁の別のタブ／カメラを使うアプリを閉じて、もう一度押してください"
-        : ("カメラを開けません：" + e.name), 6000);
-    return false;
-  }
-}
-
-function kobamare(){ $("#kobami").classList.add("on"); }
-$("#kobami-toji").addEventListener("click", () => $("#kobami").classList.remove("on"));
-$("#kobami-yomi").addEventListener("click", () => location.reload());
-
-$("#cam-btn").addEventListener("click", () => { nagare ? hanasu() : hiraku(); });
-
-/* 裏に回る・頁を離れるときは必ず手放す。
-   **戻っても自分から開き直さない**——iOS はタップ以外から呼んだカメラ要求を
-   黙って止める（約束が返らないまま固まる）ので、次の一手は必ず人の指に委ねる。 */
-document.addEventListener("visibilitychange", () => {
-  if(document.hidden){ if(nagare){ modosu = true; hanasu(); } }
-  else if(modosu){ modosu = false; tsugeru("おかえりなさい。カメラは手放したので、「カメラを許す」でまた開けます", 4600); }
-});
-window.addEventListener("pagehide", () => { if(nagare) hanasu(); });
-
-/* ══ 机に置く（端末のAR） ══ */
-async function watasu(){
-  if(nagare){ modosu = true; hanasu(); }      // 向こうもカメラを使うので、先に手放す
-  const btn = $("#ar-btn"), moto = btn.textContent;
-  btn.disabled = true; btn.textContent = "焼いています";
-  tsugeru("姿を焼いています…（数秒かかります）", 20000);   // 実行時にUSDZへ変換している
-  try{ await mv.activateAR(); }
-  catch(e){ tsugeru("ARを開けません：" + e.name, 4000); }
-  finally{
-    btn.disabled = false; btn.textContent = moto;
-    const sh = $("#shirase");
-    if(sh.textContent.indexOf("焼いて") === 0) sh.classList.remove("on");
-  }
-}
-$("#ar-btn").addEventListener("click", () => {
-  if(!mv.canActivateAR){ tsugeru("この端末では「机に置く」が使えません", 4000); return; }
-  if(omoidasu("shirube") === "sumi"){ watasu(); return; }
-  $("#shirube-take").textContent = String(TAKE[takeIdx]);
-  $("#shirube").classList.add("on");
-});
-$("#shirube-go").addEventListener("click", () => { $("#shirube").classList.remove("on"); watasu(); });
-$("#shirube-no").addEventListener("click", () => $("#shirube").classList.remove("on"));
-$("#shirube-mou").addEventListener("click", () => {
-  oboeru("shirube", "sumi"); $("#shirube").classList.remove("on"); watasu();
-});
-
-/* ══ 一枚撮る ══ */
-let saigoNoHitomai = null;
-$("#toru").addEventListener("click", async () => {
-  const r = $("#ba").getBoundingClientRect();
-  const bai = Math.min(window.devicePixelRatio || 1, 2);
-  const W = Math.round(r.width * bai), H = Math.round(r.height * bai);
-  const c = document.createElement("canvas"); c.width = W; c.height = H;
-  const g = c.getContext("2d");
-  g.fillStyle = "#131320"; g.fillRect(0, 0, W, H);
-  try{
-    if(nagare && cam.videoWidth){
-      const k = Math.max(W / cam.videoWidth, H / cam.videoHeight);
-      const dw = cam.videoWidth * k, dh = cam.videoHeight * k;
-      g.drawImage(cam, (W - dw) / 2, (H - dh) / 2, dw, dh);
-    }
-    const im = new Image();
-    await new Promise((res, rej) => { im.onload = res; im.onerror = rej; im.src = mv.toDataURL("image/png"); });
-    g.drawImage(im, 0, 0, W, H);
-    await new Promise(res => c.toBlob(b => { saigoNoHitomai = b; res(); }, "image/jpeg", 0.92));
-    $("#ichi-img").src = URL.createObjectURL(saigoNoHitomai);
-    $("#ichimai").classList.add("on");
-  }catch(e){ tsugeru("撮れませんでした：" + e.name, 4200); }
-});
-$("#modoru").addEventListener("click", () => $("#ichimai").classList.remove("on"));
-$("#wakachi").addEventListener("click", async () => {
-  if(!saigoNoHitomai) return;
-  const f = new File([saigoNoHitomai], "yorishiro-" + ima.id + ".jpg", {type:"image/jpeg"});
-  if(navigator.canShare && navigator.canShare({files:[f]})){
-    try{ await navigator.share({files:[f], title:"よりしろ"}); return; }catch(e){ if(e.name === "AbortError") return; }
-  }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(saigoNoHitomai); a.download = f.name;
-  document.body.appendChild(a); a.click(); a.remove();
-});
-
-/* ══ 手引き ══ */
-$("#tebiki-btn").addEventListener("click", () => {
-  const on = $("#tebiki").classList.toggle("on");
-  $("#tebiki-btn").setAttribute("aria-expanded", String(on));
-});
-
-/* ══ iOS のダブルタップ拡大・つまみ拡大を抑える ══ */
-document.addEventListener("gesturestart", e => e.preventDefault());
-let maeni = 0;
-document.addEventListener("touchend", e => {
-  const ima2 = Date.now();
-  if(ima2 - maeni < 320 && !e.target.closest("model-viewer")) e.preventDefault();
-  maeni = ima2;
-}, {passive:false});
-
-/* ══ 検め ══ */
-const HAN = "__BUILD__";
-$("#han").textContent = HAN;
-(async () => {
-  try{
-    const ds = await navigator.mediaDevices.enumerateDevices();
-    const v = ds.filter(d => d.kind === "videoinput");
-    $("#shirabe-cam").textContent = "撮影の器: videoinput " + v.length + "台"
-      + (v.length && v[0].label ? "（名前が見えている＝許し済み）" : "（名前は許し前だと空）");
-  }catch(e){ $("#shirabe-cam").textContent = "撮影の器: 数えられず（" + e.name + "）"; }
-})();
-setInterval(() => {
-  const t = nagare && nagare.getVideoTracks()[0];
-  $("#shirabe-ima").textContent = "いまの掴み: " + (t ? t.readyState + "（" + (t.label || "名前なし") + "）" : "なし");
-}, 1000);
-
-/* 頁が控えから戻ったとき（別の画面から帰ったとき）は、必ず立て直す。
-   釦が「問いかけ中…」のまま復元されると、押しても何も起きなくなる。 */
-window.addEventListener("pageshow", e => { if(e.persisted){ hanasu(); modosu = false; } });
-
-/* ══ 開幕 ══ */
-(function hiraku(){
-  const t = parseInt(omoidasu("take") || "1", 10);
-  if(t >= 0 && t < TAKE.length){ takeIdx = t; $("#take .ji").textContent = String(TAKE[t]); }
-  const id = omoidasu("mitama");
-  const m = MITAMA.find(x => x.id === id) || MITAMA[0];
-  customElements.whenDefined("model-viewer").then(() => yobu(m, true));
-  if(location.hash === "#tebiki") $("#tebiki-btn").click();
-})();
+/* 台本が途中で止まったときに、わけを控えておく */
+var tomattaWake='';addEventListener('error',function(e){if(!tomattaWake)tomattaWake=String(e.message||'')});
+</script>
+<script>
+/*__APP__*/
+</script>
+<script>
+/* 台本が動かなかったとき（古い端末・3Dを描けない窓）は、押しても何も起きない画面にせず、わけを告げる */
+if(!window.__yori){
+ var furui=!tomattaWake||/webgl|context|syntax|unexpected|is not a (function|constructor)|not defined/i.test(tomattaWake);
+ document.getElementById('fumiN').innerHTML='<h2 class="midashi">ひらけませんでした</h2><p>'+(furui?'この端末かブラウザでは、3Dを描けないようです。iPhone は iOS 16.4 より新しい Safari、Android は新しい Chrome でお試しください。':'支度の途中で、つまずきました。もう一度ひらいてみてください。')+'</p><p class="chii">アプリの中の窓でひらいているときは、いつものブラウザでひらき直すと動くことがあります。</p><button class="oshi omo" onclick="location.replace(location.pathname)"><span>もう一度ひらく</span></button><p class="chii" id="tomattaN"></p>';
+ document.getElementById('tomattaN').textContent=tomattaWake.slice(0,140);
+ document.getElementById('fumi').hidden=false}
 </script>
 </body>
 </html>

@@ -1,2 +1,5 @@
+node_modules/
+.kura/
 scripts/model-viewer-*.min.js
 .DS_Store
+oto/uta/*.m4a

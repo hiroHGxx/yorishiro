@@ -1,0 +1,3050 @@
+// よりしろ — 全体の進行。開幕で御霊をえらび、カメラ（または公式の背景）の中へ呼んで、遊んで、写しを残す
+import * as THREE from 'three';
+import {ato, ashiato} from './ashiato.js';
+import {Ba} from './ba.js';
+import {Mitama, yomu} from './mitama.js';
+import {SHIGUSA} from './kata.js';
+import {KAO} from './kao.js';
+import {Kamera} from './kamera.js';
+import {Heya, HEYA, HEYA_BY, eYomu, KURA_BG} from './heya.js';
+import {Oto} from './oto.js';
+import {Mai} from './uta.js';
+import {shashin, shashinSute, shiageru, kireru, Rokuga, nokosu, kyouyuDekiru} from './utsushi.js';
+import {watasu, arAru} from './watasu.js';
+import MEIBO from './data/meibo.json';
+import KOE from './data/koe.json';
+import KAKEAI from './data/kakeai.json';
+import UTA from './data/uta.json';
+
+const HAN = '__BUILD__';
+const $ = id => document.getElementById(id),
+  clamp = (v, a, b) => (v > a ? (v < b ? v : b) : a); // 数でないもの（NaN）は a に寄る
+const el = (tag, at = {}, ...ko) => {
+  const e = document.createElement(tag);
+  for (const k in at) {
+    if (k === 'on') for (const n in at.on) e.addEventListener(n, at.on[n]);
+    else if (k === 'html') e.innerHTML = at.html;
+    else if (k.startsWith('aria-')) {
+      if (at[k] != null) e.setAttribute(k, String(at[k]));
+    } else if (at[k] === true) e.setAttribute(k, '');
+    else if (at[k] !== false && at[k] != null) e.setAttribute(k, at[k]);
+  }
+  e.append(...ko.filter(k => k != null));
+  return e;
+};
+const nb = s => s.split('|').map(t => el('span', {class: 'nb'}, t)); // | は、折ってよい所
+const oshi = (na, f, kata = 'omo', at = {}) => el('button', {class: 'oshi ' + kata, on: {click: f}, ...at}, el('span', {}, na));
+const yurui = matchMedia('(prefers-reduced-motion: reduce)');
+const yubi = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
+
+// ── 覚え書き（端末の中だけ） ──
+const OBOE = (() => {
+  let d = {};
+  try {
+    d = JSON.parse(localStorage.getItem('yorishiro2') || '{}') || {};
+  } catch (e) {}
+  return {
+    get: (k, v) => d[k] ?? v,
+    set: (k, v) => {
+      d[k] = v;
+      try {
+        localStorage.setItem('yorishiro2', JSON.stringify(d));
+      } catch (e) {}
+    },
+  };
+})();
+
+// 名簿を一列に（別仕様も一枠）。i は顔の一覧の番号
+const WAKU = MEIBO.flatMap(e => e.m.map((m, v) => ({e, m, v, key: e.id + (v ? '.' + v : ''), na: e.na + (m.n ? '・' + m.n : '')})));
+WAKU.forEach((w, i) => {
+  w.i = i;
+});
+const WAKU_BY = Object.fromEntries(WAKU.map(w => [w.key, w]));
+const kaoE = w => {
+  const i = el('i');
+  i.style.backgroundPosition = `${((w.i % 7) / 6) * 100}% ${(Math.floor(w.i / 7) / 6) * 100}%`;
+  return i;
+};
+const KYOU = (() => {
+  const d = new Date(),
+    n = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+  const h = MEIBO.filter(e => e.id !== 'shiori');
+  return h[(n * 17 + 5) % h.length].id;
+})();
+const mijikai = s => {
+  let o = '';
+  for (const b of s.match(/[^。]+。?/g) || [s]) {
+    if (o && (o + b).length > 50) break;
+    o += b;
+  }
+  return o;
+};
+
+const ba = new Ba($('ba')),
+  oto = new Oto(),
+  kamera = new Kamera(ba),
+  heya = new Heya(ba),
+  mai = new Mai(oto),
+  rokuga = new Rokuga();
+oto.on = OBOE.get('oto', true);
+const S = {
+  tokoro: 'kaimaku',
+  dan: 'iru',
+  waku: null,
+  nushi: null,
+  hito: [],
+  matsu: null,
+  take: clamp(+OBOE.get('take', 0.2) || 0.2, 0.08, 0.8),
+  heya: HEYA_BY[OBOE.get('heya')] ? OBOE.get('heya') : 'fuzukue',
+  mato: null,
+};
+const TAKE_KAIMAKU = 0.2;
+// 開幕での丈と横の位置。長い刀を横へ構える断だけ、題字に掛からないよう、すこし小さく右へ
+const kaimakuTate = m => {
+  const [k, x] = m.hito.id === 'dan' ? [0.93, 0.011] : [1, 0];
+  m.setTake(TAKE_KAIMAKU * k);
+  return x;
+};
+
+// ── 知らせ（画面の上の一行） ──
+let tsugeIma = '',
+  tsugeT = 0,
+  tsugeOmoi = 0;
+function tsuge(s, sec = 3.2, omoi = 1) {
+  if (s === tsugeIma) {
+    tsugeT = Math.max(tsugeT, sec);
+    return;
+  }
+  if (tsugeIma && omoi < tsugeOmoi && tsugeT > 0) return;
+  tsugeIma = s;
+  tsugeT = sec;
+  tsugeOmoi = omoi;
+  $('tsuge').replaceChildren(...(s ? [el('span', {}, ...nb(s))] : []));
+}
+const tsugeKesu = s => {
+  if (!s || tsugeIma === s) {
+    tsugeIma = '';
+    tsugeOmoi = 0;
+    $('tsuge').replaceChildren();
+  }
+};
+
+// ちいさな手ごたえ（Android は振動・iPhone は切り替え釦の感触を借りる）
+const tegotae = (() => {
+  let l = null;
+  return () => {
+    try {
+      if (navigator.vibrate) {
+        navigator.vibrate(9);
+        return;
+      }
+      if (!l) {
+        l = el('label', {'aria-hidden': 'true', style: 'display:none'}, el('input', {type: 'checkbox', switch: true, tabindex: '-1'}));
+        document.body.append(l);
+      }
+      l.click();
+    } catch (e) {}
+  };
+})();
+
+// ── 御霊をつくる ──
+async function tsukuru(w, {susumi, signal, take = S.take} = {}) {
+  const g = await yomu(w.m.f, {susumi, signal});
+  const m = new Mitama(w.e, w.m, g, {take});
+  m.waku = w;
+  m.koe = () => Math.max(oto.kuchi(m), m.utau ? oto.utaKuchi() : 0);
+  m.kao.setMoto('S');
+  m.himaShigusa = () => hima(m);
+  m.oshimai = () => {
+    m.kao.set(m.kao.moto);
+  };
+  m.ne.visible = false;
+  ba.hashiraGun.add(m.ne);
+  await ba.junbi;
+  const katazuke = await m.sonae(ba.r, ba.scene, ba.cam);
+  if (signal && signal.aborted) {
+    katazuke();
+    m.suteru();
+    throw new DOMException('aborted', 'AbortError');
+  }
+  ba.narashi(m.ne);
+  katazuke();
+  if (!tsukuru.sonae) {
+    tsukuru.sonae = true;
+    setTimeout(() => ba.sonae(), 2600);
+  }
+  return m;
+}
+function noku(m, sec = 1.1) {
+  // 還す
+  oto.damaru(m);
+  ba.uwa.damaru(m);
+  m.saraba = true;
+  const i = S.hito.indexOf(m);
+  if (i >= 0) S.hito.splice(i, 1);
+  if (S.nushi === m) S.nushi = S.hito[S.hito.length - 1] || null;
+  if (S.matsu === m) S.matsu = null;
+  const sute = () => {
+    S.kaeru.delete(m);
+    ba.uwa.sutete(m);
+    m.suteru();
+  };
+  if (!m.ne.visible || m.miesou <= 0) {
+    sute();
+    return;
+  }
+  S.kaeru.add(m);
+  m.kieta = sute;
+  m.kaeru(sec);
+  ba.tsubu.maku(1, m.ne.position.x, 0, m.ne.position.z, m.take);
+}
+S.kaeru = new Set();
+
+// ── 声と台詞 ──  n: 0=呼びかけ 1=触れたとき 2=机に立ったとき 3=撮るとき 4=なでられたとき
+const KAGI_KOE = ['yobu', 'fure', 'tsukue', 'toru', 'nade'];
+async function iu(m, n, {kao = true} = {}) {
+  const s = m.hito.serifu[n],
+    k = KOE[m.hito.id] && KOE[m.hito.id][KAGI_KOE[n]];
+  if (!s) return 0;
+  kakeaiYame();
+  return hanashi(m, s, k && k.file, kao && m.hito.kao[n]);
+}
+// ひとこと話す。返すのは、話し終わるまでの長さ（秒）
+async function hanashi(m, s, file, kao) {
+  const ban = (m.iuBan = (m.iuBan || 0) + 1);
+  m.damatte = 6;
+  for (const h of S.hito)
+    if (h !== m) {
+      h.iuBan = (h.iuBan || 0) + 1;
+      oto.damaru(h);
+      ba.uwa.damaru(h);
+    } // 話すのは一人ずつ
+  let sec = 0,
+    deta = false;
+  const dasu = () => {
+    if (deta || ban !== m.iuBan || m.saraba) return;
+    deta = true;
+    ba.uwa.iu(m, m.hito.na, s, Math.max(sec + 1, 1.7 + [...s].length * 0.105));
+    if (!sec) $('yomiage').textContent = `${m.hito.na}「${s}」`; // 吹き出しは絵なので、声が出ないときは読み上げの口にも渡す
+    if (kao) m.kao.set(kao, Math.max(sec + 0.5, 2.2));
+  };
+  const p = file && oto.on ? oto.koe(m, 'koe/' + file) : Promise.resolve(0);
+  setTimeout(dasu, 650); // 声の支度が遅いときは、文字を先に出す
+  sec = await p;
+  dasu();
+  m.damatte = Math.max(6, sec + 5);
+  return Math.max(sec + 1, 1.7 + [...s].length * 0.105);
+}
+
+// ── 掛け合い ──  縁のある二人がそろっているとき、互いを見て、順にひとことずつ
+const matsu = ms => new Promise(ok => setTimeout(ok, ms)),
+  kakeaiMita = {};
+const tsukueNoUe = () => S.tokoro === 'kamera' || S.heya === 'fuzukue'; // 机の話は、机の上にいるときだけ
+function kakeaiYame() {
+  kakeai.ban = (kakeai.ban || 0) + 1;
+}
+function kakeai(m) {
+  if (mai.mai || S.tokoro === 'kaimaku' || S.dan !== 'iru') return false;
+  const aite = k => S.hito.find(h => h !== m && h.hito.id === k.kumi.find(i => i !== m.hito.id) && h.arawaT < 0 && h.miesou === 1 && !h.tsumande);
+  let k = null;
+  for (const x of KAKEAI)
+    if (x.kumi.includes(m.hito.id) && aite(x) && (!x.tsukue || tsukueNoUe()) && (!k || (kakeaiMita[x.id] || 0) < (kakeaiMita[k.id] || 0))) k = x;
+  if (!k) return false;
+  kakeaiMita[k.id] = (kakeaiMita[k.id] || 0) + 1;
+  kakeai.t = performance.now();
+  kawasu(k, m, aite(k));
+  return true;
+}
+// いま居る御霊のうち、w と掛け合いのある相手
+const enAru = w =>
+  S.hito.filter(h => h.hito !== w.e && KAKEAI.some(k => k.kumi.includes(h.hito.id) && k.kumi.includes(w.e.id) && (!k.tsukue || tsukueNoUe())));
+const EN =
+  '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#F0CE7E" stroke-width="2.6" stroke-linejoin="round"><path d="M3.500 5h17v11.500h-9L7 20.500v-4H3.500Z"/></svg>';
+async function kawasu(k, m, o) {
+  kakeaiYame();
+  const ban = kakeai.ban;
+  m.damatte = o.damatte = 9;
+  for (let i = 0; i < 14 && (m.saki || o.saki); i++) await matsu(120); // 並びなおして歩いている途中なら、着いてから
+  if (ban !== kakeai.ban || m.saraba || o.saraba) return;
+  for (const g of k.gyou) {
+    const p = g.dare === m.hito.id ? m : o,
+      q = p === m ? o : m;
+    for (const [a, b] of [
+      [p, q],
+      [q, p],
+    ]) {
+      a.miruSaki = b;
+      a.miruT = 12;
+      a.damatte = 9;
+    }
+    const sec = await hanashi(p, g.s, g.file, g.kao);
+    if (ban !== kakeai.ban) break;
+    await matsu(Math.max(1100, sec * 1000 - 750)); // 話し終わって、ひと息おいてから、返す
+    if (ban !== kakeai.ban || p.saraba || q.saraba || !S.hito.includes(p) || !S.hito.includes(q) || mai.mai) break;
+  }
+  for (const h of [m, o]) if (h.miruSaki) h.miruT = Math.min(h.miruT, 0.7);
+}
+
+// 触れたときのこたえ。声と動きを一回おきに返す
+const TE = {wave: 'te', bow: 'rei', spell: 'in', nod: 'unazuku', look: 'koshi'};
+function kotae(m) {
+  const n = (m.kazu = (m.kazu || 0) + 1);
+  ba.tsubu.maku(2, m.ne.position.x, 0, m.ne.position.z, m.take);
+  oto.narasu('fureru');
+  tegotae();
+  if (m.shigusaId && m.shigusaId !== 'mau' && !m.once) m.tatsu(0.25);
+  if (mai.mai) {
+    m.kasaneru('haneru');
+    m.kao.set('H', 1.6);
+    return;
+  }
+  const te = TE[m.hito.te] || 'te';
+  switch ((n - 1) % 6) {
+    case 0:
+      iu(m, 1);
+      m.kashige = (Math.random() < 0.5 ? 1 : -1) * 0.12;
+      break;
+    case 1:
+      m.shigusa(te);
+      m.kao.set(m.hito.kao[0], 2.6);
+      if (te === 'koshi') yasumu(m, 2.6);
+      break;
+    case 2:
+      if (kakeai(m)) break;
+      iu(m, 0);
+      if (m.dekiru('kyoshu')) {
+        m.shigusa('kyoshu');
+        yasumu(m, 2.2);
+      }
+      break;
+    case 3:
+      m.shigusa('haneru');
+      m.kao.set('R', 0.7);
+      setTimeout(() => !m.saraba && m.kao.set('H', 1.4), 720);
+      break;
+    case 4:
+      iu(m, 3);
+      break;
+    case 5:
+      m.shigusa('mawaru');
+      m.kao.set(m.hito.kao[2], 2);
+      break;
+  }
+}
+const yasumu = (m, sec) => {
+  const id = m.shigusaId;
+  clearTimeout(m.yasumi);
+  m.yasumi = setTimeout(() => {
+    if (!m.saraba && m.shigusaId === id) m.tatsu(0.35);
+  }, sec * 1000);
+};
+function hima(m) {
+  // 手持ちぶさたのときの小さな動き
+  if (mai.mai || m.tsumande) return;
+  const h = S.hito.filter(x => x !== m),
+    r = Math.random();
+  if (h.length && r < 0.3 && performance.now() - (kakeai.t || 0) > 45000 && !oto.shabetteru && kakeai(m)) return;
+  if (h.length && r < 0.5) {
+    const a = h[Math.floor(Math.random() * h.length)];
+    for (const [p, q] of [
+      [m, a],
+      [a, m],
+    ]) {
+      p.miruSaki = q;
+      p.miruT = 2.6;
+    }
+    if (r < 0.25) {
+      m.shigusa('unazuku');
+      setTimeout(() => !a.saraba && !a.shigusaId && a.shigusa('unazuku'), 900);
+    } else m.kao.set('H', 2);
+    return;
+  }
+  if (r < 0.62) {
+    m.kashige = (Math.random() < 0.5 ? 1 : -1) * 0.16;
+    m.kao.set(m.hito.kao[1], 2.2);
+  } else if (r < 0.8) m.shigusa('unazuku');
+  else {
+    m.shigusa(TE[m.hito.te] || 'te');
+    if (m.shigusaId === 'koshi') yasumu(m, 3);
+  }
+}
+
+// ── 開幕 ──
+let eranda = null;
+function kaimakuE(w) {
+  const e = w.e;
+  $('kKyou').textContent = e.id === KYOU ? '今日の御霊' : '';
+  $('kNa').textContent = e.na;
+  $('kYomi').textContent = `${e.yomi}　${e.sato}${e.gyou ? '・' + e.gyou : ''}${w.m.n ? '　' + w.m.n : ''}`;
+  $('kCopy').textContent = mijikai(e.copy);
+  for (const id of ['kRetsu', 'oRetsu'])
+    for (const b of $(id).children) {
+      const on = b.dataset.key === w.key;
+      b.setAttribute('aria-selected', on);
+      if (on) yoseru($(id), b);
+    }
+}
+function yoseru(r, b) {
+  if (!r.clientWidth) return; // 隠れている列は送れない。出したときに retsuYose が寄せる
+  const R = r.getBoundingClientRect(),
+    B = b.getBoundingClientRect();
+  // 電話では横に、広い画面では縦に続く。どちらでも、選んだ顔を真ん中へ
+  r.scrollTo({
+    left: r.scrollLeft + B.left - R.left - (R.width - B.width) / 2,
+    top: r.scrollTop + B.top - R.top - (R.height - B.height) / 2,
+    behavior: r.dataset.yoi && !yurui.matches ? 'smooth' : 'auto',
+  });
+  r.dataset.yoi = 1;
+  tsuzuki(r);
+}
+// 縦に続くとき、まだ先がある側をぼかす
+function tsuzuki(r) {
+  r.classList.toggle('ueni', r.scrollTop > 4);
+  r.classList.toggle('shitani', r.scrollTop + r.clientHeight < r.scrollHeight - 6);
+}
+// 列を出したところで、選んでいる顔を真ん中へ（動きはつけない）
+function retsuYose() {
+  for (const id of ['kRetsu', 'oRetsu']) {
+    const r = $(id),
+      b = r.querySelector('[aria-selected=true]');
+    delete r.dataset.yoi;
+    if (b) yoseru(r, b);
+  }
+}
+function retsu(id) {
+  $(id).addEventListener('scroll', e => tsuzuki(e.currentTarget), {passive: true});
+  $(id).replaceChildren(
+    ...WAKU.map(w =>
+      el(
+        'button',
+        {
+          class: 'kao',
+          role: 'option',
+          'aria-selected': 'false',
+          'aria-label': w.na,
+          title: w.na,
+          'data-key': w.key,
+          'data-oto': 'erabu',
+          on: {click: () => erabu(w, true)},
+        },
+        kaoE(w)
+      )
+    )
+  );
+}
+
+// 迎えに行っている途中の知らせ（割合だけ書き替える）
+function tsugeSusumi(w, v) {
+  tsugeIma = '';
+  tsuge(`${w.e.na}を迎えに行っています…${v > 0.02 ? ` ${Math.round(v * 100)}%` : ''}`, 20, 2);
+}
+// 迎えに行けなかったとき。場に誰もいなければ、その場でやり直せる札を出す。
+// nai: 素材蔵に姿そのものが無い（公式が新しい3Dに差し替えた）。やり直しても届かないので、電波のせいにしない
+function mukaeDame(w, {nai = false} = {}) {
+  tsugeKesu();
+  if (S.hito.length || !$('utsushi').hidden) {
+    tsuge(
+      nai
+        ? `${w.e.na}の姿が、|素材蔵に見つかりませんでした。|ほかの御霊をえらんでください`
+        : '御霊を迎えに行けませんでした。|電波のよい所で、|もう一度えらんでください',
+      6,
+      3
+    );
+    return;
+  }
+  if (nai) {
+    fumi(
+      midashi('姿が見つかりませんでした'),
+      el('p', {}, `公式の素材蔵に、${w.e.na}の3Dが見当たりません。新しい姿に替わったのかもしれません。ほかの御霊なら呼べます。`),
+      oshi('ほかの御霊をえらぶ', () => {
+        fumiTojiru();
+        if (S.tokoro === 'heya') itaHiraku('itaM');
+      })
+    );
+    return;
+  }
+  fumi(
+    midashi('迎えに行けませんでした'),
+    el('p', {}, '電波が届いていないようです。よい所で、もう一度どうぞ。'),
+    oshi('もう一度迎えに行く', () => {
+      fumiTojiru();
+      erabu(w);
+    })
+  );
+}
+
+// えらぶ。開幕ではその場で入れ替わり、置く前なら札の名が替わる
+async function erabu(w, sawatta) {
+  if (S.waku === w && (S.hito[0] || S.matsu || eranda)) {
+    if (sawatta && S.tokoro === 'kaimaku' && S.hito[0]) kotae(S.hito[0]);
+    return;
+  }
+  S.waku = w;
+  OBOE.set('saigo', w.key);
+  kaimakuE(w);
+  if (eranda) eranda.abort();
+  const ac = (eranda = new AbortController());
+  const doko = S.tokoro;
+  if (doko === 'kaimaku') for (const m of [...S.hito]) noku(m, 0.45);
+  else if (S.matsu) noku(S.matsu);
+  if (doko === 'kamera') ba.fuda.kaku(w.e.na);
+  sakidoriKoe(w.e);
+  const mi = [$('kMichi'), $('oMichi')],
+    susumi = v => {
+      if (eranda !== ac) return;
+      for (const i of mi) {
+        i.style.opacity = 1;
+        i.style.width = v * 100 + '%';
+      }
+      if (S.tokoro === 'heya') tsugeSusumi(w, v);
+    };
+  susumi(0.04);
+  try {
+    const m = await tsukuru(w, {signal: ac.signal, susumi, take: doko === 'kaimaku' ? TAKE_KAIMAKU : S.take});
+    if (eranda !== ac) {
+      m.suteru();
+      return;
+    }
+    eranda = null;
+    for (const i of mi) {
+      i.style.width = '100%';
+      i.style.opacity = 0;
+    }
+    setTimeout(() => {
+      if (!eranda) for (const i of mi) i.style.width = 0;
+    }, 450);
+    if (S.tokoro === 'kaimaku') {
+      const x = kaimakuTate(m);
+      S.hito.push(m);
+      S.nushi = m;
+      tatasu(m, x, 0, 0, {oto: sawatta, sec: 1.35});
+      if (sawatta) setTimeout(() => !m.saraba && S.tokoro === 'kaimaku' && iu(m, 0), 950);
+    } else if (S.tokoro === 'heya') {
+      tsugeKesu(); // 迎えに行っているあいだに、部屋へ移っていたとき
+      heyaTatsu(m);
+    } else {
+      S.matsu = m;
+      m.ne.visible = false;
+      if (S.yobiMachi) {
+        S.yobiMachi = false;
+        yobu();
+      }
+    }
+    okuKoushin();
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    if (eranda === ac) {
+      eranda = null;
+      S.waku = null;
+      for (const i of mi) i.style.opacity = 0;
+      okuKoushin();
+      mukaeDame(w, e);
+    }
+  }
+}
+function erandaYame() {
+  if (!eranda) return;
+  eranda.abort();
+  eranda = null;
+  for (const k of ['kMichi', 'oMichi']) $(k).style.opacity = 0;
+}
+const sakidoriKoe = e => {
+  const k = KOE[e.id];
+  if (k) for (const n of KAGI_KOE) if (k[n]) oto.sakidori('koe/' + k[n].file);
+};
+
+// 立たせる
+function tatasu(m, x, z, muki, {oto: on = true, sec = 1.7} = {}) {
+  m.ne.position.set(x, 0, z);
+  m.muki = muki;
+  m.ne.rotation.y = muki;
+  m.jidou = true;
+  m.arawareru(yurui.matches ? 0.5 : sec);
+  ba.tsubu.maku(0, x, 0, z, m.take);
+  if (on) oto.narasu('arawareru');
+  akariAwase();
+}
+function akariAwase() {
+  const h = S.hito;
+  if (!h.length) return;
+  let x = 0,
+    z = 0,
+    t = 0;
+  for (const m of h) {
+    x += m.ne.position.x;
+    z += m.ne.position.z;
+    t = Math.max(t, m.take);
+  }
+  x /= h.length;
+  z /= h.length;
+  let r = t * 1.75;
+  for (const m of h) r = Math.max(r, Math.hypot(m.ne.position.x - x, m.ne.position.z - z) + m.take * 1.5);
+  const muki = S.tokoro === 'kamera' ? S.akariMuki || 0 : ((S.tokoro === 'heya' ? HEYA_BY[S.heya].kg : -27) * Math.PI) / 180 + 0.46;
+  ba.sasu(x, z, t, muki);
+  ba.kageHiro(r);
+}
+
+// ── 場へ ──
+function gamen(t) {
+  S.tokoro = t;
+  const k = t === 'kaimaku';
+  $('kaimaku').classList.toggle('kie', !k);
+  clearTimeout(gamen.t);
+  if (k) $('kaimaku').hidden = false;
+  else
+    gamen.t = setTimeout(() => {
+      $('kaimaku').hidden = true;
+    }, 380);
+  $('modoru').hidden = k;
+  $('dougu').hidden = k;
+  itaTojiru();
+  shitaku();
+}
+function shitaku() {
+  const o = S.dan === 'oku';
+  $('okuG').hidden = !o;
+  $('iruG').hidden = o || S.tokoro === 'kaimaku';
+  $('oRetsu').hidden = S.okinaosu;
+  $('yame').hidden = !S.hito.length && !S.okinaosu;
+  matoUpdate.mae = null;
+  if (!o) {
+    S.mato = null;
+    ba.fuda.shimau();
+  }
+  retsuYose();
+  okuKoushin();
+}
+function okuKoushin() {
+  if (S.dan !== 'oku') return;
+  const y = !!S.matsu,
+    t = !!S.mato;
+  $('yobu').disabled = !(t && (y || eranda));
+  $('yobu').firstChild.textContent = S.okinaosu ? 'ここに移す' : !y && !eranda ? '御霊をえらぶ' : 'ここに呼ぶ';
+}
+
+async function kameraHe() {
+  if (kamera.aita || kameraHe.ima) return;
+  const ima = (kameraHe.ima = {}),
+    b = $('hiraku');
+  oto.okosu();
+  b.disabled = true;
+  b.firstChild.textContent = 'カメラを待っています…';
+  try {
+    const y = await Kamera.yurushi();
+    if (kameraHe.ima !== ima) return;
+    S.kotowari = y === 'dame';
+    // 見切ったあとで許しが届いたとき。まだはじめの画面にいるときだけ使う（遊んでいる最中の画面を奪わない）
+    kamera.okure = st => {
+      if (S.tokoro !== 'kaimaku' || heyaHe.ima) return false;
+      kamera.tsunagu(st).then(ok => {
+        if (!ok) return;
+        if (S.tokoro !== 'kaimaku' || heyaHe.ima) {
+          kamera.tojiru('modoru');
+          return;
+        }
+        fumiTojiru();
+        kameraNi();
+      });
+      return true;
+    };
+    const r = await kamera.hiraku();
+    if (kameraHe.ima !== ima) return;
+    if (r === 'ok') {
+      kameraNi();
+      if (S.kotowari && !kotowareta.zumi) kotowareta();
+    } else if (r !== 'yame') komatta(r);
+  } finally {
+    if (kameraHe.ima === ima) kameraYame();
+  }
+}
+// カメラを待つのをやめる（返事がまだでも、あとから届いた許しは使わない）
+function kameraYame() {
+  kameraHe.ima = null;
+  const b = $('hiraku');
+  b.disabled = false;
+  b.firstChild.textContent = 'カメラをひらく';
+}
+function kameraNi() {
+  utaOwari(false);
+  if (rokuA) rokuToji();
+  oto.narasu('hiraku');
+  ba.shiku('utsuru');
+  ba.cam.clearViewOffset();
+  const m = S.hito[0];
+  for (const x of [...S.hito]) if (x !== m) noku(x);
+  if (m) {
+    S.hito.length = 0;
+    S.matsu = m;
+    m.ne.visible = false;
+    m.setTake(S.take);
+    ba.uwa.damaru(m, true);
+    oto.damaru(m);
+  }
+  S.dan = 'oku';
+  S.okinaosu = false;
+  gamen('kamera');
+  if (S.waku) ba.fuda.kaku(S.waku.e.na);
+  S.hajimeT = performance.now();
+  if (!S.waku) erabu(WAKU_BY[KYOU]);
+}
+// カメラを使わずに会う
+async function heyaHe() {
+  if (heyaHe.ima) return;
+  heyaHe.ima = true;
+  if (kameraHe.ima || kamera.aita) {
+    kameraYame();
+    kamera.tojiru('modoru');
+  }
+  S.yobiMachi = false;
+  oto.okosu();
+  oto.narasu('hiraku');
+  const doko = S.tokoro;
+  let h = HEYA_BY[S.heya] || HEYA[0];
+  // 背景が届くまでは、いまの画面のまま待つ。9秒で見切って、絵の要らない宵の間へ
+  const shirase = setTimeout(() => tsuge(`${h.na}の支度をしています…`, 20, 2), 350);
+  try {
+    await Promise.race([eYomu(h), new Promise((_, ng) => setTimeout(ng, 9000))]);
+  } catch (e) {
+    h = HEYA_BY.yoi;
+  }
+  clearTimeout(shirase);
+  heyaHe.ima = false;
+  tsugeKesu();
+  if (S.tokoro !== doko) return;
+  if (h.id !== (S.heya in HEYA_BY ? S.heya : HEYA[0].id)) tsuge('背景を迎えられなかったので、|宵の間にお通しします', 4, 2);
+  S.heya = h.id;
+  const m = S.nushi || S.hito[0] || S.matsu;
+  for (const x of [...S.hito, S.matsu]) if (x && x !== m) noku(x);
+  S.hito.length = 0;
+  S.matsu = null;
+  if (m) {
+    m.ne.visible = false;
+    ba.uwa.damaru(m, true);
+    oto.damaru(m);
+  }
+  await heya.iru(h);
+  S.dan = 'iru';
+  S.okinaosu = false;
+  gamen('heya');
+  heya.update(0, ba.cam, true);
+  if (m) heyaTatsu(m);
+  else if (eranda) tsugeSusumi(S.waku, 0);
+  else {
+    const w = S.waku || WAKU_BY[OBOE.get('saigo')] || WAKU_BY[KYOU];
+    S.waku = null;
+    erabu(w);
+  }
+}
+// 部屋に立たせて、あいさつ
+function heyaTatsu(m) {
+  m.setTake(heyaTake([m]));
+  S.hito.push(m);
+  S.nushi = m;
+  tatasu(m, 0, 0, heyaMuki(0));
+  aisatsu(m);
+}
+const heyaMuki = x => Math.atan2(ba.cam.position.x - x, ba.cam.position.z || 1) * 0.8;
+// 歌の板の「◯◯を呼ぶ」から呼んだときは、来たらあいさつの代わりに、その歌を歌いはじめる。
+// 板をひらいているあいだは yobuUta、呼ぶと決めたら、相手ごとに言づてる（迎えの途中で別の御霊が先に着いても、板をひらき直しても、消えないように）
+let yobuUta = null; // {e: 御霊, u: 歌}
+const kotozuke = new Map(); // 御霊 → 歌
+function kotozukeru(w) {
+  if (yobuUta && yobuUta.e === w.e) kotozuke.set(w.e, yobuUta.u);
+  else kotozuke.delete(w.e);
+  yobuUta = null;
+}
+function aisatsu(m) {
+  const u = kotozuke.get(m.hito);
+  kotozuke.delete(m.hito);
+  m.deta = () => {
+    m.deta = null;
+    m.kao.set('S');
+    if (m.saraba) return;
+    if (u && !mai.mai) {
+      utau(u);
+      return;
+    }
+    if (kakeai(m)) {
+      m.sasoi = 20;
+      return;
+    }
+    iu(m, tsukueNoUe() ? 2 : 0).then(sec => {
+      m.sasoi = sec + 9;
+      setTimeout(() => !m.saraba && tebiki(), Math.min(sec * 600, 2200));
+    });
+  };
+}
+
+// 札の所へ呼ぶ
+function yobu() {
+  if (S.dan !== 'oku' || !S.mato) return;
+  if (!S.matsu) {
+    if (eranda) {
+      S.yobiMachi = true;
+      $('yobu').disabled = true;
+      $('yobu').firstChild.textContent = '迎えに行っています…';
+    }
+    return;
+  }
+  const m = S.matsu,
+    {x, z, muki} = S.mato,
+    uta = S.okinaosu;
+  S.matsu = null;
+  S.dan = 'iru';
+  S.nushi = m;
+  S.hito.push(m);
+  S.akariMuki = muki;
+  kamera.kaname(ba.cam, x, z);
+  oto.narasu('fuda');
+  tegotae();
+  ba.fuda.hodokeru();
+  setTimeout(
+    () => {
+      if (m.saraba || S.tokoro !== 'kamera' || !S.hito.includes(m)) return; // 待つあいだに、はじめの画面へ戻ったか、また置き直している
+      tatasu(m, x, z, muki);
+      if (!uta) aisatsu(m);
+    },
+    yurui.matches ? 0 : 360
+  );
+  S.okinaosu = false;
+  const f = ba.fuda.shimau;
+  ba.fuda.shimau = () => {};
+  shitaku();
+  ba.fuda.shimau = f;
+  tsugeKesu();
+}
+// 置くのをやめて、もういる御霊のところへ戻る。置き直しの途中なら、もとの所に立ちなおす
+function oriru() {
+  if (S.dan !== 'oku' || (!S.hito.length && !S.okinaosu)) return;
+  const m = S.matsu;
+  S.matsu = null;
+  S.yobiMachi = false;
+  erandaYame();
+  if (m && S.okinaosu) {
+    S.hito.push(m);
+    S.nushi = m;
+    tatasu(m, m.ne.position.x, m.ne.position.z, m.muki, {sec: 0.7});
+  } else if (m) noku(m);
+  S.okinaosu = false;
+  S.dan = 'iru';
+  S.waku = S.nushi.waku;
+  shitaku();
+  tsugeKesu();
+}
+function modoru() {
+  utaOwari(false);
+  if (rokuA) rokuToji();
+  itaTojiru();
+  if (S.matsu) noku(S.matsu);
+  kamera.tojiru('modoru');
+  S.hanashita = null;
+  S.yobiMachi = false;
+  mukaeYame();
+  const n = S.nushi;
+  if (n) erandaYame(); // もう一人いる。途中の一人は、迎えに行くのをやめる
+  for (const m of [...S.hito]) if (m !== n) noku(m);
+  ba.fuda.shimau();
+  ba.cam.clearViewOffset();
+  S.dan = 'iru';
+  S.okinaosu = false;
+  tsugeKesu();
+  ba.shiku('yoi');
+  heya.ima = HEYA_BY.yoi;
+  heya.aspE = 0;
+  heya.yori = heya.yoriTo = 1;
+  ba.terasuYoi(1);
+  gamen('kaimaku');
+  if (n) {
+    S.waku = n.waku;
+    const x = kaimakuTate(n);
+    n.tatsu(0);
+    n.ne.position.set(x, 0, 0);
+    n.muki = 0;
+    n.mukiTo = null;
+    n.miru = true;
+    if (!n.ne.visible) tatasu(n, x, 0, 0, {oto: false, sec: 0.7}); // 呼んだ直後で、まだ立っていなかった
+    kaimakuE(n.waku);
+    akariAwase();
+  } else if (S.waku && !eranda) {
+    const w = S.waku;
+    S.waku = null;
+    erabu(w);
+  }
+}
+
+// ── 手引き（はじめの一度だけ） ──
+const TEBIKI = [
+  ['fureta', '触れてみてください。|こたえてくれます'],
+  ['aruita', '机をたたくと、|そこまで歩きます'],
+  ['tsumanda', '体をつまむと動かせます。|二本指で大きさと向き'],
+];
+function tebiki() {
+  if (S.tokoro === 'kaimaku' || S.dan !== 'iru' || mai.mai) return;
+  const t = TEBIKI.find(([k]) => !OBOE.get(k));
+  if (t) tsuge(S.tokoro === 'heya' ? t[1].replace('机を', '足もとを').replace('二本指で大きさと向き', '二本指で寄れます') : t[1], 7, 1);
+}
+const oboeta = k => {
+  if (!OBOE.get(k)) {
+    OBOE.set(k, 1);
+    tsugeKesu();
+    setTimeout(tebiki, 1800);
+  }
+};
+
+// ── 指 ──
+const yubiN = new Map(),
+  ndc = new THREE.Vector2(),
+  sen = new THREE.Raycaster(),
+  men = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
+  _v = new THREE.Vector3(),
+  _w = new THREE.Vector3();
+const senHiku = (x, y) => {
+  ndc.set((x / ba.w) * 2 - 1, -(y / ba.h) * 2 + 1);
+  sen.setFromCamera(ndc, ba.cam);
+  return sen.ray;
+};
+const yukaTen = (x, y, out = _w) => {
+  const r = senHiku(x, y);
+  if (r.direction.y > -0.03) return null;
+  return r.intersectPlane(men, out) && r.origin.distanceTo(out) < 6 ? out : null;
+};
+function daredaro(x, y) {
+  const r = senHiku(x, y);
+  let best = null,
+    bd = 1e9;
+  for (const m of S.hito) {
+    if (m.miesou < 0.6) continue;
+    m.atamaPos(_v);
+    const d = ba.cam.position.distanceTo(_v),
+      a = m.ataru(r, ((d * Math.tan((ba.cam.fov * Math.PI) / 360) * 2) / ba.h) * 14);
+    if (a && d < bd) {
+      best = {m, a};
+      bd = d;
+    }
+  }
+  return best;
+}
+const _n = new THREE.Vector3(),
+  naka = () => {
+    _n.set(0, 0, 0);
+    for (const m of S.hito) _n.add(m.ne.position);
+    return _n.divideScalar(S.hito.length || 1);
+  };
+const semai = (m, x, z) => {
+  if (S.tokoro === 'kamera') return [x, z];
+  const r = HEYA_BY[S.tokoro === 'heya' ? S.heya : 'yoi'].hiro * m.take,
+    d = Math.hypot(x, z);
+  if (d > r) {
+    x *= r / d;
+    z *= r / d;
+  }
+  if (S.tokoro !== 'heya') return [x, z];
+  // 体が画面の端から出ない所まで戻す（同じ奥行きなら、横の位置と画面の x は比例する）
+  const px = x => _v.set(x, m.take * 0.5, z).project(ba.cam).x * 0.5 + 0.5,
+    a = px(0),
+    b = (px(m.take) - a) / m.take,
+    migi = (ba.uwa.haba || ba.w) / ba.w,
+    hashi = 0.02,
+    han = m.take * 0.3,
+    lo = (hashi - a) / b + han,
+    hi = (migi - hashi - a) / b - han;
+  return [b > 0 ? (lo < hi ? clamp(x, lo, hi) : (lo + hi) / 2) : x, z];
+};
+// もういる御霊にめり込まない所まで、脇へよける。mae は今の位置（真上をねらったとき、左右にばたつかないように）
+function yokeru(x, z, take, m, mae) {
+  for (let i = 0; i < 4; i++)
+    for (const h of S.hito) {
+      if (h === m) continue;
+      const p = h.ne.position,
+        r = (h.take + take) * 0.34;
+      let dx = x - p.x,
+        dz = z - p.z;
+      if (dx * dx + dz * dz >= r * r) continue;
+      if (mae) {
+        dx += (mae.x - p.x) * 0.5;
+        dz += (mae.z - p.z) * 0.5;
+      }
+      if (Math.hypot(dx, dz) < r * 0.02) {
+        const c = ba.cam.matrixWorld.elements;
+        dx = c[0];
+        dz = c[2];
+      }
+      const d = Math.hypot(dx, dz) || 1;
+      x = p.x + (dx / d) * r;
+      z = p.z + (dz / d) * r;
+    }
+  return [x, z];
+}
+let te = null;
+// 指の控えを捨てる。裏に回ったときや、ほかの窓が出たときは、離した知らせが来ないことがある
+function yubiYame() {
+  if (te && te.m && te.dan === 'motsu') te.m.tsumamu(false);
+  if (te && te.m && te.dan === 'nade') te.m.kao.set('S');
+  yubiN.clear();
+  te = null;
+}
+addEventListener('blur', yubiYame);
+$('ba').addEventListener('pointerdown', e => {
+  oto.okosu();
+  if (e.button) return;
+  e.preventDefault();
+  try {
+    $('ba').setPointerCapture(e.pointerId);
+  } catch (_) {}
+  yubiN.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  if (!$('itaS').hidden || !$('itaM').hidden) itaTojiru();
+  if (S.dan === 'oku') {
+    te = {oku: true, x: e.clientX, y: e.clientY};
+    return;
+  }
+  if (yubiN.size === 2) {
+    if (te && te.m && te.dan === 'motsu') te.m.tsumamu(false);
+    const [a, b] = [...yubiN.values()];
+    te = {
+      dan: 'futari',
+      m: S.nushi,
+      d: Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)), // 同じ点から始まっても、0 で割らない
+      a: Math.atan2(b.y - a.y, b.x - a.x),
+      take: S.nushi && S.nushi.take,
+      yori: heya.yoriTo,
+    };
+    return;
+  }
+  if (yubiN.size > 2) return;
+  const h = daredaro(e.clientX, e.clientY);
+  te = {dan: 'mada', x: e.clientX, y: e.clientY, mx: e.clientX, my: e.clientY, t: performance.now(), m: h && h.m, doko: h && h.a, nade: 0};
+  if (h) S.nushi = h.m;
+});
+$('ba').addEventListener('pointermove', e => {
+  const p = yubiN.get(e.pointerId);
+  if (!p) return;
+  p.x = e.clientX;
+  p.y = e.clientY;
+  if (!te || te.oku) return;
+  if (te.dan === 'futari') {
+    if (yubiN.size < 2 || !te.m) return;
+    const [a, b] = [...yubiN.values()],
+      d = Math.hypot(a.x - b.x, a.y - b.y),
+      an = Math.atan2(b.y - a.y, b.x - a.x);
+    if (S.tokoro === 'kamera') {
+      takeSet(te.m, (te.take * d) / te.d);
+      oboeta('tsumanda');
+    } else {
+      heya.yoriTo = clamp((te.yori * d) / te.d, 1, 2.6);
+      S.jibunYori = true;
+    }
+    let da = an - te.a;
+    if (da > Math.PI) da -= Math.PI * 2;
+    if (da < -Math.PI) da += Math.PI * 2;
+    te.m.mawasu(-da);
+    te.a = an;
+    return;
+  }
+  const dx = e.clientX - te.mx,
+    dy = e.clientY - te.my;
+  te.mx = e.clientX;
+  te.my = e.clientY;
+  const zen = Math.hypot(e.clientX - te.x, e.clientY - te.y);
+  if (te.dan === 'mada' && zen > 8) {
+    if (te.m && te.doko === 'atama' && !mai.mai) {
+      te.dan = 'nade';
+      te.m.kao.set('Y');
+    } else if (te.m && S.tokoro !== 'kaimaku' && !mai.mai) {
+      te.dan = 'motsu';
+      const m = te.m,
+        y = yukaTen(te.x, te.y);
+      te.zure = y ? [m.ne.position.x - y.x, m.ne.position.z - y.z] : [0, 0];
+      m.tsumamu(true);
+      ba.uwa.damaru(m);
+      oto.narasu('tsumamu');
+      tegotae();
+      oboeta('tsumanda');
+    } else te.dan = 'mawasu';
+  }
+  if (te.dan === 'mawasu' && S.nushi) S.nushi.mawasu(dx * 0.011);
+  else if (te.dan === 'motsu') {
+    const y = yukaTen(e.clientX, e.clientY - 6);
+    if (y) {
+      te.saki = yokeru(...semai(te.m, y.x + te.zure[0], y.z + te.zure[1]), te.m.take, te.m, te.m.ne.position);
+    }
+  } else if (te.dan === 'nade') {
+    te.nade += Math.abs(dx) + Math.abs(dy) * 0.4;
+    te.m.kashige = clamp((e.clientX - te.x) / 260, -0.2, 0.2);
+    te.m.kt = 1.1;
+    if (te.nade > 46) {
+      te.nade = 0;
+      te.kai = (te.kai || 0) + 1;
+      ba.tsubu.maku(2, te.m.ne.position.x, 0, te.m.ne.position.z, te.m.take);
+      oto.narasu('fureru');
+      if (te.kai === 2) te.m.kao.set('H');
+      if (te.kai > 2 && !te.iuta && !(te.m.damatte > 4.7)) {
+        te.iuta = true; // 話している最中なら、話し終わるまで待つ。ひとなでに一度だけ
+        tegotae();
+        iu(te.m, 4);
+      }
+    }
+  }
+});
+const hanasu = e => {
+  if (!yubiN.delete(e.pointerId) || !te) return;
+  const t = te;
+  if (t.oku) {
+    te = null;
+    if (e.type === 'pointerup' && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 12 && !$('yobu').disabled) yobu();
+    return;
+  }
+  if (t.dan === 'futari') {
+    if (yubiN.size < 2) te = null;
+    if (t.m) OBOE.set('take', S.take);
+    return;
+  }
+  te = null;
+  if (t.dan === 'motsu') {
+    t.m.tsumamu(false);
+    return;
+  }
+  if (t.dan === 'nade') {
+    const m = t.m;
+    oboeta('fureta');
+    if (!((t.kai || 0) >= 3)) setTimeout(() => !m.saraba && m.kao.set('S'), 1100);
+    return;
+  }
+  if (t.dan !== 'mada' || e.type !== 'pointerup') return;
+  if (t.m) {
+    oboeta('fureta');
+    kotae(t.m);
+    return;
+  }
+  if (S.tokoro === 'kaimaku' || !S.nushi || mai.mai) return;
+  const y = yukaTen(e.clientX, e.clientY);
+  if (!y) return;
+  const [x, z] = yokeru(...semai(S.nushi, y.x, y.z), S.nushi.take, S.nushi);
+  if (S.nushi.aruku(x, z)) {
+    oboeta('aruita');
+    ba.tsubu.maku(2, x, -S.nushi.take * 0.72, z, S.nushi.take);
+    oto.narasu('osu');
+  }
+};
+$('ba').addEventListener('pointerup', hanasu);
+$('ba').addEventListener('pointercancel', hanasu);
+$('ba').addEventListener(
+  'wheel',
+  e => {
+    e.preventDefault();
+    if (S.tokoro === 'heya') {
+      S.jibunYori = true;
+      heya.butai = 0;
+      heya.yoriTo = clamp(heya.yoriTo * Math.exp(-e.deltaY * 0.0016), 1, 2.6);
+    } else if (S.nushi && S.tokoro === 'kamera') takeSet(S.nushi, S.nushi.take * Math.exp(-e.deltaY * 0.0012));
+  },
+  {passive: false}
+);
+$('ba').addEventListener('keydown', e => {
+  const m = S.nushi;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    m && m.mawasu(e.key === 'ArrowLeft' ? -0.2 : 0.2);
+    e.preventDefault();
+  } else if (e.key === 'Enter') {
+    if (S.dan === 'oku') yobu();
+    else if (m) kotae(m);
+  }
+});
+for (const n of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu'])
+  document.addEventListener(
+    n,
+    e => {
+      if (!e.target.closest || !e.target.closest('#utsushi img,#utsushi video')) e.preventDefault();
+    },
+    {passive: false}
+  );
+
+const TAKE = [0.08, 0.8];
+function takeSet(m, t) {
+  t = clamp(t, ...TAKE);
+  m.setTake(t);
+  S.take = t;
+  const r = $('takeR');
+  if (r) {
+    r.value = Math.log(t);
+    $('takeO').textContent = takeJi(t);
+  }
+  akariAwase();
+}
+const takeJi = t => `${Math.round(t * 100)}cm`;
+
+// ── 板 ──
+const DAN = [
+  ['te', 'しぐさ'],
+  ['kao', '顔'],
+  ['uta', '歌と舞'],
+  ['oki', '置き方'],
+];
+let danIma = 'te',
+  itaUe = 0,
+  tatePx = 0; // いちばん背の高い御霊の、画面の上での丈
+const hiroi = matchMedia('(min-width:640px) and (min-aspect-ratio:1/1)'); // 板が右に寄る画面
+const itaHakaru = () => {
+  const i = $('itaS').hidden ? ($('itaM').hidden ? null : $('itaM')) : $('itaS'),
+    r = i && S.tokoro === 'heya' && i.getBoundingClientRect();
+  itaUe = r && !hiroi.matches ? r.top : 0;
+  ba.uwa.ita = i && !hiroi.matches ? i.getBoundingClientRect().top : 0;
+  heya.ashiXTo = r && hiroi.matches ? clamp(r.left / 2 / ba.w, 0.28, 0.5) : 0.5;
+  ba.uwa.haba = i && hiroi.matches ? i.getBoundingClientRect().left : 0;
+  $('dougu').style.right = ba.uwa.haba ? `${ba.w - ba.uwa.haba}px` : '';
+};
+function itaTojiru() {
+  for (const id of ['itaS', 'itaM']) $(id).hidden = true;
+  $('bShigusa').setAttribute('aria-expanded', 'false');
+  $('bMitama').setAttribute('aria-expanded', 'false');
+  itaUe = 0;
+  heya.ashiXTo = 0.5;
+  ba.uwa.haba = ba.uwa.ita = 0;
+  $('dougu').style.right = '';
+}
+function itaHiraku(id, w, u) {
+  const o = $(id).hidden;
+  itaTojiru();
+  yobuUta = w && u ? {e: w.e, u} : null;
+  if (yobuUta && mukaeNaka.has(w.key)) kotozuke.set(w.e, u); // もう迎えに行っている相手なら、歌だけ替える
+  if (!o) {
+    oto.narasu('tojiru');
+    return;
+  }
+  $(id).hidden = false;
+  $(id === 'itaS' ? 'bShigusa' : 'bMitama').setAttribute('aria-expanded', 'true');
+  oto.narasu('hiraku');
+  if (id === 'itaS') danKaku();
+  else {
+    mitamaKaku(w);
+    itaHakaru();
+  }
+}
+const kiri = (na, on, f) =>
+  el(
+    'label',
+    {class: 'kiri'},
+    el('input', {type: 'checkbox', ...(on ? {checked: true} : {}), on: {change: e => f(e.target.checked, e.target)}}),
+    el('i'),
+    na
+  );
+const teB = (na, f, at = {}, soe) => el('button', {class: 'te', on: {click: f}, ...at}, na, soe ? el('small', {}, soe) : null);
+const sen_ = s => el('p', {class: 'sen'}, s);
+function danKaku() {
+  danKaku2();
+  itaHakaru();
+}
+function danKaku2() {
+  $('danS').replaceChildren(
+    ...DAN.map(([id, na]) =>
+      el(
+        'button',
+        {
+          role: 'tab',
+          'aria-selected': id === danIma,
+          on: {
+            click: () => {
+              danIma = id;
+              danKaku();
+            },
+          },
+        },
+        na
+      )
+    )
+  );
+  const n = $('nakaS'),
+    m = S.nushi;
+  n.scrollTop = 0;
+  if (!m) {
+    n.replaceChildren(el('p', {}, '御霊を呼ぶと、ここで動かせます'));
+    return;
+  }
+  const dare =
+    S.hito.length > 1
+      ? [
+          el(
+            'div',
+            {class: 'dare', 'data-dare': true},
+            el('span', {}, 'だれが'),
+            ...S.hito.map(h =>
+              teB(
+                h.hito.na,
+                () => {
+                  S.nushi = h;
+                  danKaku();
+                },
+                {'aria-pressed': h === m}
+              )
+            )
+          ),
+        ]
+      : [];
+  if (danIma === 'te')
+    n.replaceChildren(
+      ...dare,
+      el(
+        'div',
+        {class: 'nagare'},
+        ...SHIGUSA.filter(s => m.dekiru(s.id) && !(s.sugata && m.hito.id === 'karma')).map(s =>
+          teB(
+            s.na,
+            e => {
+              utaOwari(false);
+              if (m.shigusaId === s.id && !s.once) {
+                m.tatsu();
+                narabi(n);
+                return;
+              }
+              m.shigusa(s.id);
+              oto.narasu('erabu');
+              narabi(n, e.currentTarget, !s.once);
+            },
+            {'aria-pressed': m.shigusaId === s.id, 'data-oto': '-'}
+          )
+        )
+      )
+    );
+  else if (danIma === 'kao' && m.waku.key === 'dan')
+    n.replaceChildren(...dare, el('p', {}, ...nb('兜の下なので、顔は見えません。|「御霊」から|素顔の断を|呼ぶと、|えらべます')));
+  else if (danIma === 'kao')
+    n.replaceChildren(
+      ...dare,
+      el(
+        'div',
+        {class: 'nagare'},
+        ...Object.entries(KAO).map(([k, v]) =>
+          teB(
+            v.na,
+            e => {
+              m.kao.setMoto(k);
+              oto.narasu('erabu');
+              narabi(n, e.currentTarget, true);
+            },
+            {'aria-pressed': m.kao.moto === k, 'data-oto': '-'}
+          )
+        )
+      )
+    );
+  else if (danIma === 'uta') utaKaku(n, m);
+  else okiKaku(n, m, dare);
+}
+const narabi = (n, b, on) => {
+  for (const x of n.querySelectorAll('.te[aria-pressed]')) if (!x.closest('[data-dare]')) x.setAttribute('aria-pressed', x === b && !!on);
+};
+
+// 歌と舞
+function utaKaku(n, m) {
+  const iru = S.hito.map(h => h.hito.id),
+    nushi = u => MOCHI[u.id] || [],
+    mochi = UTA.filter(u => nushi(u).some(e => iru.includes(e.id))),
+    min = UTA.filter(u => u.min && !mochi.includes(u)),
+    hoka = UTA.filter(u => !u.min && !mochi.includes(u)),
+    ima = oto.uta && oto.uta.u.id;
+  const roku = Rokuga.kata
+    ? kiri('はじめから終わりまで、動画に録る', S.utaRoku, (v, b) => {
+        S.utaRoku = v && madoMiru('動画');
+        b.checked = S.utaRoku;
+      })
+    : null;
+  n.replaceChildren(
+    el(
+      'div',
+      {class: 'nagare uta mochi'},
+      ...[...mochi, ...min].map(u =>
+        teB(
+          u.na,
+          () => (ima === u.id ? utaOwari() : utau(u)),
+          {'aria-pressed': ima === u.id, 'data-oto': '-'},
+          mochi.includes(u)
+            ? `${nushi(u)
+                .filter(e => iru.includes(e.id))
+                .map(e => e.na)
+                .join('・')}の持ち歌`
+            : 'みんなの歌'
+        )
+      )
+    ),
+    ...(roku ? [roku] : []),
+    ...(oto.on ? [] : [el('p', {class: 'soegaki'}, '音が消えています。歌をえらぶと、音が入ります')]),
+    sen_('ほかの御霊の持ち歌'),
+    el(
+      'div',
+      {class: 'nagare uta'},
+      ...hoka.map(u =>
+        teB(
+          u.na,
+          () => {
+            const e = nushi(u)[0];
+            itaHiraku(
+              'itaM',
+              WAKU.find(w => w.e === e),
+              u
+            );
+          },
+          {},
+          `${nushi(u)
+            .map(e => e.na)
+            .join('・')}を呼ぶ`
+        )
+      )
+    )
+  );
+}
+// 歌の持ち主
+const MOCHI = {};
+for (const e of MEIBO) for (const u of e.uta || []) (MOCHI[u] = MOCHI[u] || []).push(e);
+const UTA_MACHI = '歌を支度しています…';
+async function utau(u) {
+  if (!oto.on) {
+    oto.setOn(true);
+    OBOE.set('oto', true);
+  }
+  oto.okosu();
+  kakeaiYame();
+  for (const h of S.hito) {
+    oto.damaru(h);
+    ba.uwa.damaru(h);
+    clearTimeout(h.yasumi);
+  }
+  if (rokuA) await rokuToji(true);
+  tsuge(UTA_MACHI, 20, 2);
+  const ban = (utau.ban = (utau.ban || 0) + 1);
+  const roku = !!S.utaRoku,
+    hajime = performance.now();
+  if (roku) itaTojiru(); // 板の分の寄り引きを、録りはじめる前にすませておく
+  const h = await oto.utau('uta/' + u.file, u, {
+    // 一曲まるごと録るときは、歌の支度がすんでから、前置きの柝より先に録りはじめる
+    shitaku: async sec => {
+      if (!roku) return;
+      tsugeKesu();
+      for (const x of S.hito) x.furimuku(true);
+      await matsu(Math.max(0, 750 - (performance.now() - hajime))); // 板と吹き出しが引っこんでから（はじめの一コマが、動画の顔になる）
+      if (ban !== utau.ban || S.tokoro === 'kaimaku' || !S.hito.length) return;
+      if (rokuHajime({uta: sec + 4.6})) await matsu(420);
+    },
+  });
+  if (!h && ban === utau.ban && rokuA && roku) rokuToji(true);
+  if (!h) {
+    if (ban !== utau.ban) return; // 待つあいだに、別の歌をえらんだか、やめていた
+    tsuge('歌を迎えられませんでした。|電波のよい所で、|もう一度どうぞ', 5, 3);
+    return;
+  }
+  if (S.tokoro === 'kaimaku' || !S.hito.length) {
+    oto.utaYame(0.1);
+    tsugeKesu(UTA_MACHI);
+    return;
+  }
+  const mochi = S.hito.filter(x => (x.hito.uta || []).includes(u.id));
+  for (const x of S.hito) x.utau = !!u.kuchi && (mochi.length ? mochi.includes(x) : true);
+  if (!mai.mai) S.maeYori = heya.yoriTo;
+  mai.hajime([...S.hito], u);
+  ba.tsubu.tadayou(!yurui.matches, S.nushi.ne.position.x, S.nushi.ne.position.z, S.nushi.take);
+  tsugeKesu();
+  S.jibunYori = false;
+  if (!hiroi.matches) itaTojiru();
+  else if (!$('itaS').hidden) danKaku();
+  if (!OBOE.get('utaroku') && !rokuA && Rokuga.kata)
+    setTimeout(() => {
+      if (mai.mai && !rokuA) {
+        OBOE.set('utaroku', 1);
+        tsuge('一曲まるごと動画に残すなら、|歌の板の「動画に録る」を|入れてください', 6, 1);
+      }
+    }, 5200);
+}
+function utaOwari(namida = true) {
+  const on = mai.mai;
+  if (rokuA && rokuTsuzuku) rokuToji(rokuga.byou < 1.2); // 歌ごと録っている途中なら、録るのもここまで（歌の無い録画を続けない）
+  utau.ban = (utau.ban || 0) + 1; // まだ支度をしている歌も、ここでやめる
+  oto.utaMatanai();
+  tsugeKesu(UTA_MACHI);
+  if (on && !S.jibunYori) heya.yoriTo = S.maeYori || 1;
+  heya.butai = 0;
+  if (oto.uta) oto.utaYame(namida ? 0.7 : 0.2);
+  mai.owari(on);
+  for (const x of S.hito) x.utau = false;
+  ba.tsubu.tadayou(false);
+  if (!$('itaS').hidden && danIma === 'uta') danKaku();
+  if (on) setTimeout(tebiki, 2600);
+}
+oto.utaOwari = () => {
+  if (rokuA && rokuTsuzuku && !document.hidden) {
+    // 歌ごと録っているときは、決め姿を少し見せてから、そこで仕上げる
+    const ima = rokuga.ima;
+    setTimeout(() => rokuA && rokuga.ima === ima && rokuToji(), 1000);
+  } else utaOwari(false);
+};
+mai.shi = (s, dai) => ba.uwa.shi(s, dai);
+
+// 置き方
+function okiKaku(n, m, dare) {
+  const k = S.tokoro === 'kamera',
+    r = el('input', {
+      type: 'range',
+      id: 'takeR',
+      min: Math.log(TAKE[0]),
+      max: Math.log(TAKE[1]),
+      step: 0.01,
+      value: Math.log(m.take),
+      'aria-label': '大きさ',
+      on: {
+        input: e => {
+          takeSet(m, Math.exp(+e.target.value));
+        },
+        change: () => OBOE.set('take', S.take),
+      },
+    });
+  const ar =
+    arAru() &&
+    el(
+      'div',
+      {},
+      sen_('端末のARで置く'),
+      el(
+        'p',
+        {style: 'font-size:12.5px;line-height:1.7;color:#BDB4CF'},
+        'iPhone のARへ渡します。いまのしぐさのまま、部屋や庭に等身大でも立ちます。声は出ません'
+      ),
+      oshi('端末のARで置く', () => arHe(m), 'shizu', {style: 'width:100%;margin-top:7px;height:44px'})
+    );
+  n.replaceChildren(
+    ...dare,
+    ...(k
+      ? [el('div', {class: 'take'}, el('label', {for: 'takeR'}, '大きさ'), r, el('output', {id: 'takeO'}, takeJi(m.take)))]
+      : [
+          el(
+            'div',
+            {class: 'heyaG'},
+            ...HEYA.map(h => {
+              const b = el('b');
+              if (h.f) b.style.backgroundImage = `url(${KURA_BG}${h.f}.webp)`;
+              return el('button', {'aria-pressed': h.id === S.heya, 'data-oto': 'erabu', on: {click: () => heyaKae(h)}}, b, el('span', {}, h.na));
+            })
+          ),
+        ]),
+    el(
+      'div',
+      {class: 'gyou'},
+      teB('左へまわす', () => m.mawasu(-0.5)),
+      teB('こちらを向く', () => {
+        m.jidou = true;
+        m.furimuku(true);
+      }),
+      teB('右へまわす', () => m.mawasu(0.5))
+    ),
+    kiri('こちらを目で追う', m.miru, v => {
+      m.miru = v;
+      m.jidou = v;
+    }),
+    ...(ar ? [ar] : []),
+    el(
+      'div',
+      {class: 'gyou', style: 'margin-top:12px'},
+      ...(k ? [teB('置き直す', () => okinaosu(m))] : []),
+      teB(`${m.hito.na}を還す`, () => {
+        utaOwari(false);
+        oto.narasu('kaeru');
+        noku(m);
+        itaTojiru();
+        setTimeout(() => narabe(), 500);
+        if (!S.hito.length) {
+          if (S.tokoro === 'kamera') {
+            S.waku = null;
+            S.dan = 'oku';
+            shitaku();
+          } else setTimeout(() => itaHiraku('itaM'), 700);
+        }
+      })
+    )
+  );
+}
+function okinaosu(m) {
+  utaOwari(false);
+  itaTojiru();
+  const i = S.hito.indexOf(m);
+  if (i >= 0) S.hito.splice(i, 1);
+  oto.damaru(m);
+  ba.uwa.damaru(m, true);
+  m.tatsu(0);
+  m.ne.visible = false;
+  S.matsu = m;
+  S.waku = m.waku;
+  S.okinaosu = true;
+  S.dan = 'oku';
+  kamera.kuminaosu(); // 面の見立ても、はじめからやり直す
+  kaimakuE(m.waku);
+  ba.fuda.kaku(m.hito.na);
+  shitaku();
+}
+// 背景や画面の形が替わったあとの立ち位置。二人以上は並べ直し、一人なら歩かせた所のまま（広さからはみ出すぶんだけ戻す）
+function ichiAwase() {
+  if (S.hito.length > 1) narabe(null, true);
+  else
+    for (const m of S.hito) {
+      m.setTake(heyaTake([m]));
+      const [x, z] = semai(m, m.ne.position.x, m.ne.position.z);
+      m.ne.position.x = x;
+      m.ne.position.z = z;
+    }
+  akariAwase();
+}
+async function heyaKae(h) {
+  const ban = (heyaKae.ban = (heyaKae.ban || 0) + 1),
+    s = `${h.na}の支度をしています…`,
+    shirase = setTimeout(() => ban === heyaKae.ban && S.tokoro === 'heya' && tsuge(s, 20, 2), 350);
+  const e = await eYomu(h).then(
+    () => null,
+    e => e || 1
+  );
+  clearTimeout(shirase);
+  tsugeKesu(s);
+  if (ban !== heyaKae.ban || S.tokoro !== 'heya') return; // 待つあいだに、別の背景をえらんだか、部屋を出た
+  if (e) {
+    tsuge('背景を迎えられませんでした。|電波のよい所で、|もう一度どうぞ', 4, 2);
+    return;
+  }
+  await heya.iru(h);
+  S.heya = h.id;
+  OBOE.set('heya', h.id);
+  heya.update(0, ba.cam, true);
+  ichiAwase();
+  for (const b of document.querySelectorAll('.heyaG button')) b.setAttribute('aria-pressed', b.textContent === h.na);
+}
+
+// 御霊の板: 里ごとの顔。入れ替えるか、いっしょに呼ぶか
+let kouho = null;
+function mitamaKaku(sentaku) {
+  kouho = null;
+  const n = $('nakaM'),
+    sato = [...new Set(MEIBO.map(e => e.sato))];
+  $('mDai').textContent = `御霊をえらぶ（${MEIBO.length}人）`;
+  const f = el('div', {class: 'kimeru', hidden: true}),
+    en = new Map(
+      WAKU.map(w => [
+        w,
+        enAru(w)
+          .map(h => h.hito.na)
+          .join('・'),
+      ]).filter(([w, na]) => na && !S.hito.some(h => h.hito === w.e))
+    );
+  const g = sato.flatMap(s => [
+    sen_(s),
+    el(
+      'div',
+      {class: 'kaog'},
+      ...WAKU.filter(w => w.e.sato === s).map(w =>
+        el(
+          'div',
+          {},
+          el(
+            'button',
+            {
+              class: 'kao',
+              'aria-pressed': 'false',
+              'aria-label': w.na + (en.has(w) ? `（${en.get(w)}と話します）` : ''),
+              'data-key': w.key,
+              'data-oto': 'erabu',
+              on: {
+                click: e => {
+                  kouho = w;
+                  for (const b of n.querySelectorAll('.kao')) b.setAttribute('aria-pressed', b === e.currentTarget);
+                  kimeKaku(f);
+                  sakidoriKoe(w.e);
+                },
+              },
+            },
+            kaoE(w),
+            S.hito.some(h => h.waku === w) ? el('b', {class: 'iru', title: 'いまここにいます'}) : en.has(w) ? el('b', {class: 'en', html: EN}) : null
+          ),
+          w.na.replace('・', '\n').split('\n')[0] + (w.m.n ? `（${w.m.n}）` : '')
+        )
+      )
+    ),
+  ]);
+  const enNo = [...new Set([...en.values()])].join('・');
+  n.replaceChildren(
+    ...(enNo
+      ? [
+          el(
+            'p',
+            {class: 'soegaki enN'},
+            el('b', {class: 'en', html: EN}),
+            el('span', {}, `の御霊は、${enNo}と縁があります。並べると、ふたりで話しはじめます`)
+          ),
+        ]
+      : []),
+    ...g,
+    f
+  );
+  n.scrollTop = 0;
+  if (!sentaku) return;
+  const b = n.querySelector(`[data-key="${sentaku.key}"]`);
+  kouho = sentaku;
+  b.setAttribute('aria-pressed', 'true');
+  kimeKaku(f);
+  sakidoriKoe(sentaku.e);
+  n.scrollTop += b.getBoundingClientRect().top - n.getBoundingClientRect().top - n.clientHeight * 0.3;
+}
+function kimeKaku(f) {
+  const ir = S.hito.find(h => h.waku === kouho),
+    ippai = S.hito.length + [...mukaeNaka.values()].filter(x => x.fuyasu).length >= 3;
+  f.hidden = false;
+  const en = enAru(kouho).map(h => h.hito.na),
+    soe = ir
+      ? []
+      : [
+          yobuUta && yobuUta.e === kouho.e
+            ? `来たら、そのまま「${yobuUta.u.na}」を歌います`
+            : en.length
+              ? `${en.join('・')}と並べると、ふたりで話します`
+              : '',
+          ippai ? '替わる相手は、先に触れてえらべます' : '',
+        ].filter(Boolean);
+  f.classList.toggle('soe', !!soe.length);
+  f.replaceChildren(
+    ...soe.map(s => el('p', {class: 'soegaki'}, s)),
+    ...(ir
+      ? [
+          oshi(
+            `${kouho.na}は、もう来ています`,
+            () => {
+              S.nushi = ir;
+              itaTojiru();
+              kotae(ir);
+            },
+            'shizu'
+          ),
+        ]
+      : mukaeNaka.has(kouho.key)
+        ? [oshi(`${kouho.na}を迎えに行っています…`, () => {}, 'shizu', {disabled: true})]
+        : [
+            S.nushi ? oshi(`${S.nushi.hito.na}と替わる`, () => irekae(kouho), 'shizu') : null,
+            oshi(ippai ? '三人まで' : S.hito.length ? 'いっしょに呼ぶ' : '呼ぶ', () => isshoni(kouho), 'omo', {disabled: ippai}),
+          ].filter(Boolean))
+  );
+}
+// いま迎えに行っている御霊（枠の鍵 → {ac: やめる口, fuyasu: 人数が増えるか}）。知らせは、いちばん新しい一人ぶんだけ出す
+const mukaeNaka = new Map();
+function mukaeYame() {
+  for (const x of mukaeNaka.values()) x.ac.abort();
+  mukaeNaka.clear();
+}
+async function mukae(w, fuyasu) {
+  const x = {ac: new AbortController(), fuyasu};
+  mukaeNaka.set(w.key, x);
+  const saigo = () => [...mukaeNaka.values()].pop() === x;
+  tsugeSusumi(w, 0);
+  try {
+    const m = await tsukuru(w, {
+      signal: x.ac.signal,
+      take: S.tokoro === 'kamera' ? S.take : S.hito[0] ? S.hito[0].take : TAKE_KAIMAKU,
+      susumi: v => saigo() && tsugeSusumi(w, v),
+    });
+    if (saigo()) tsugeKesu();
+    mukaeNaka.delete(w.key);
+    return m;
+  } catch (e) {
+    if (e.name === 'AbortError') return null;
+    mukaeNaka.delete(w.key);
+    mukaeDame(w, e);
+    return null;
+  }
+}
+async function irekae(w) {
+  let o = S.nushi;
+  kotozukeru(w);
+  itaTojiru();
+  utaOwari(false);
+  const m = await mukae(w);
+  if (!m) return;
+  if (!S.hito.includes(o)) o = S.nushi; // 待つあいだに、替わる相手が還っていた
+  if (S.tokoro === 'kaimaku' || !o) {
+    m.suteru();
+    return;
+  }
+  const {x, z} = o.ne.position,
+    mu = o.muki;
+  m.setTake(o.take);
+  oto.narasu('kaeru');
+  noku(o, 0.8);
+  S.waku = w;
+  OBOE.set('saigo', w.key);
+  setTimeout(() => {
+    if (S.tokoro === 'kaimaku' || S.hito.length >= 3) {
+      m.suteru();
+      return;
+    }
+    S.hito.push(m);
+    S.nushi = m;
+    tatasu(m, x, z, mu);
+    aisatsu(m);
+  }, 650);
+}
+// 背景の中での丈。人数ぶんが横に並び、いちばん高い耳や角の先の上にも、吹き出しの空きが残る大きさ
+function heyaTake(hito) {
+  const h = HEYA_BY[S.heya] || HEYA[0],
+    kh = heya.kh || 1,
+    ashi = clamp(1 - 150 / ba.h, 0.7, 0.84),
+    ue = (hiroi.matches ? ba.uwa.ueS + 84 : ba.uwa.ue + 62) / ba.h, // 二行の吹き出しの分。横に広い画面では、上の帯の空きも使う
+    taka = Math.max(1.04, ...hito.map((m, i) => m.teppenHi + (hito.length === 3 && i === 1 ? 0.06 : 0))); // 三人の真ん中は少し奥に立つので、頭が上へ出る
+  return TAKE_KAIMAKU * Math.min(1, (0.95 * (ba.w / ba.h) * kh) / (h.ok * [0.86, 1.72, 2.5][hito.length - 1]), (kh * (ashi - ue)) / h.ok / taka);
+}
+// 背景の中での並び。人数と画面の幅から、丈と間合いを決める
+function narabe(shin, sokuza) {
+  if (S.tokoro !== 'heya') return;
+  const n = S.hito.length;
+  if (!n) return;
+  const h = HEYA_BY[S.heya],
+    ma = [0, 0.84, 0.77][n - 1],
+    t = heyaTake(S.hito);
+  const [zx, zz] = (h.zure || [0, 0]).map(v => (v * (n - 1)) / 2);
+  S.hito.forEach((m, i) => {
+    const X = ((i - (n - 1) / 2) * ma + zx) * t,
+      Z = ((n === 3 && i === 1 ? -0.3 : 0) + zz) * t;
+    if (m === shin) {
+      m.setTake(t);
+      tatasu(m, X, Z, heyaMuki(X));
+    } else if (sokuza) {
+      if (m.saki) m.tatsu(0.1);
+      m.setTake(t);
+      m.ne.position.set(X, 0, Z);
+      m.jidou = true;
+    } else {
+      m.takeTo = t;
+      m.aruku(X, Z, {hashiru: false});
+    }
+  });
+  if (sokuza) akariAwase();
+}
+async function isshoni(w) {
+  kotozukeru(w);
+  itaTojiru();
+  utaOwari(false);
+  if (S.tokoro === 'kamera') {
+    S.waku = null;
+    S.dan = 'oku';
+    S.okinaosu = false;
+    shitaku();
+    erabu(w);
+    return;
+  }
+  const m = await mukae(w, true);
+  if (!m) return;
+  if (S.tokoro !== 'heya' || S.hito.length >= 3) {
+    m.suteru();
+    return;
+  }
+  S.hito.push(m);
+  S.nushi = m;
+  S.waku = w;
+  narabe(m);
+  aisatsu(m);
+}
+
+// ── 撮る ──
+let utsusu = null,
+  rokuA = false,
+  rokuTsuzuku = false, // 指を離しても録りつづける（歌のあいだ）
+  rokuMade = 30; // 何秒で切り上げるか
+const NAIRE = () => OBOE.get('naire', true);
+// 御霊が写っている上と下（画面の px）。吹き出しが出ていれば、それも入れる
+function utsuruHani() {
+  let ue = 1e9,
+    shita = -1e9;
+  for (const m of S.hito) {
+    m.teppen(_v).project(ba.cam);
+    ue = Math.min(ue, (0.5 - _v.y * 0.5) * ba.h);
+    _v.copy(m.ne.position).project(ba.cam);
+    shita = Math.max(shita, (0.5 - _v.y * 0.5) * ba.h);
+    const f = ba.uwa.fuki.get(m);
+    if (f && f.a > 0.5) {
+      ue = Math.min(ue, f.y - f.bh / 2);
+      shita = Math.max(shita, f.y + f.bh / 2);
+    }
+  }
+  return ue < shita ? [ue, shita] : null;
+}
+async function toru() {
+  if (!$('utsushi').hidden || rokuA || rokuga.shiageA) return;
+  oto.narasu('sha');
+  tegotae();
+  const mk = $('maku');
+  mk.classList.remove('sha');
+  void mk.offsetWidth;
+  mk.classList.add('sha');
+  for (const h of S.hito) h.kao.totonoeru();
+  let s;
+  try {
+    s = shashin(ba, {shita: S.tokoro === 'heya' ? heya.hamidashi : 0, hito: utsuruHani()});
+  } catch (e) {
+    tsuge('写せませんでした。|もう一度お試しください', 4, 3);
+    return;
+  }
+  utsusu = {s, na: S.hito.map(h => h.hito.na)};
+  const im = el('img', {alt: `${utsusu.na.join('と')}の写真`});
+  $('uE').replaceChildren(im);
+  $('uS').hidden = false;
+  $('uKiri').hidden = !kireru(s);
+  $('naireB').checked = NAIRE();
+  $('kiriB').checked = OBOE.get('kiri34', S.hito.length > 2); // 三人並ぶと、縦長では小さく写るので、はじめは切ったほうを見せる
+  utsushiHiraku();
+  await yakinaoshi();
+}
+async function yakinaoshi() {
+  const u = utsusu;
+  if (!u || !u.s) return;
+  $('nokosu').disabled = $('miseru').disabled = true;
+  const ban = (u.ban = (u.ban || 0) + 1);
+  const f = await shiageru(u.s, {namae: $('naireB').checked ? u.na : null, kiri: !$('uKiri').hidden && $('kiriB').checked}).catch(() => null);
+  if (u !== utsusu || ban !== u.ban) return;
+  if (!f) {
+    utsushiToji();
+    tsuge('写真に仕上げられませんでした。|もう一度お試しください', 4, 3);
+    return;
+  }
+  utsusu.f = f;
+  const im = $('uE').querySelector('img'),
+    mae = im.src;
+  im.src = URL.createObjectURL(f);
+  if (mae) URL.revokeObjectURL(mae);
+  utsushiB(f, '写真');
+}
+// 写しの下の釦。残し方は端末しだい: 共有の窓があればそこへ。アプリの中の窓で共有の口が無いときは、残せないので長押しを案内する
+function utsushiB(f, na) {
+  const k = kyouyuDekiru(f),
+    dame = !k && NAKAMADO,
+    n = $('nokosu');
+  n.hidden = dame;
+  n.disabled = false;
+  n.firstChild.textContent = na + (yubi ? 'に残す' : 'を保存する');
+  $('miseru').hidden = !k;
+  $('miseru').disabled = false;
+  $('uSoto').hidden = !dame;
+  const s = k
+    ? `「${na}に残す」を押したら、|つぎの窓で「${na === '写真' ? '画像' : 'ビデオ'}を保存」へ`
+    : dame
+      ? na === '写真'
+        ? '写真を長く押すと、残せます。|残せないときは、|いつものブラウザでどうぞ'
+        : 'この窓では、動画を残せません'
+      : yubi && na === '写真'
+        ? '写真を長く押しても残せます'
+        : '';
+  $('uHi').replaceChildren(...(s ? nb(s) : []));
+}
+// かぶせが出ているあいだは、上の帯と下の道具を隠す
+const kabuseru = () => {
+  const on = !$('fumi').hidden || !$('utsushi').hidden;
+  for (const id of ['ue', 'dougu']) $(id).style.visibility = on ? 'hidden' : '';
+};
+function utsushiHiraku() {
+  itaTojiru();
+  $('utsushi').hidden = false;
+  kabuseru();
+  $('nokosu').focus({preventScroll: true});
+}
+function utsushiToji() {
+  const v = $('uE').firstChild;
+  if (v && v.src) {
+    v.pause && v.pause();
+    URL.revokeObjectURL(v.src);
+  }
+  $('uE').replaceChildren();
+  $('utsushi').hidden = true;
+  kabuseru();
+  if (utsusu && utsusu.s) shashinSute(utsusu.s);
+  utsusu = null;
+  $('shatta').focus({preventScroll: true});
+}
+
+// アプリの中の窓で、録ったものを残す口が無いときは、録る前に外のブラウザへ案内する
+function madoMiru(na) {
+  if (!NAKAMADO || kyouyuDekiru(new File(['x'], 'x.mp4', {type: 'video/mp4'}))) return true;
+  sotoHe(`この窓では、${na}を残せません。`);
+  return false;
+}
+// 録りはじめる。uta を渡すと（秒）、指を離しても歌の終わりまで録りつづける
+function rokuHajime({uta = 0} = {}) {
+  if (rokuA || rokuga.shiageA || !S.hito.length) return false;
+  if (!Rokuga.kata) {
+    tsuge('この端末では動画を録れません。|写真でどうぞ', 4, 2);
+    return false;
+  }
+  if (!madoMiru('動画')) return false;
+  oto.okosu();
+  itaTojiru();
+  if (!uta) oto.narasu('rokuA');
+  tegotae();
+  const k = Math.min(1, 1080 / (ba.w * ba.dpr));
+  rokuHajime.hi = ba.hi;
+  ba.bai(Math.min(ba.hi, k));
+  try {
+    rokuga.hajime(ba.canvas, oto.rokuon());
+  } catch (e) {
+    ba.bai(rokuHajime.hi);
+    tsuge('動画を録れませんでした。|写真でどうぞ', 4, 2);
+    return false;
+  }
+  rokuA = true;
+  rokuTsuzuku = !!uta || mai.mai;
+  rokuMade = uta || (mai.mai && oto.uta ? Math.max(30, oto.uta.sec - oto.utaByou + 2) : 30);
+  if (NAIRE()) ba.uwa.shirushi(S.hito.map(h => h.hito.na));
+  $('shatta').classList.add('roku');
+  $('ne').classList.add('roku');
+  $('rokuB').hidden = false;
+  return true;
+}
+// 録りおえて、写しの画面へ。sute なら、見せずに捨てる
+async function rokuToji(sute) {
+  if (!rokuA) return;
+  rokuA = false;
+  const byou = rokuga.byou,
+    uta = rokuTsuzuku;
+  $('shatta').classList.remove('roku');
+  $('rokuB').textContent = '仕上げています…';
+  let f = null;
+  try {
+    f = await rokuga.owari();
+  } catch (e) {}
+  rokuTsuzuku = false;
+  $('ne').classList.remove('roku');
+  $('rokuB').hidden = true;
+  ba.uwa.shirushi(null);
+  oto.rokuYame();
+  ba.bai(rokuHajime.hi);
+  if (sute === true) return;
+  if (mai.mai || uta) utaOwari();
+  oto.narasu('rokuB');
+  if (S.tokoro === 'kaimaku') return;
+  if (byou < 0.7) {
+    tsuge('短すぎたようです。|押しているあいだ録れます', 3, 2);
+    return;
+  }
+  if (!f || f.size < 2000) {
+    tsuge('動画に仕上げられませんでした。|もう一度お試しください', 4, 3);
+    return;
+  }
+  utsusu = {f};
+  const v = el('video', {playsinline: true, loop: true, controls: true, autoplay: true, 'aria-label': '撮った動画'});
+  v.src = URL.createObjectURL(f);
+  $('uE').replaceChildren(v);
+  $('uS').hidden = true;
+  utsushiB(f, '動画');
+  utsushiHiraku();
+  v.play().catch(() => {});
+}
+{
+  let t = 0,
+    osu = false,
+    naga = false;
+  const b = $('shatta');
+  b.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    oto.okosu();
+    osu = true;
+    naga = false;
+    try {
+      b.setPointerCapture(e.pointerId);
+    } catch (_) {}
+    clearTimeout(t);
+    if (rokuA) return; // 指を離しても録りつづけている途中。離したところで仕上げる
+    t = setTimeout(() => {
+      if (osu) naga = rokuHajime();
+    }, 380);
+  });
+  const h = e => {
+    if (!osu) return;
+    osu = false;
+    clearTimeout(t);
+    if (naga) {
+      if (!rokuTsuzuku) rokuToji();
+    } else if (e.type === 'pointerup') osareta();
+  };
+  const osareta = () => (rokuA ? rokuToji() : toru());
+  b.addEventListener('pointerup', h);
+  b.addEventListener('pointercancel', h);
+  b.addEventListener('click', e => {
+    if (e.detail === 0) osareta();
+  });
+}
+$('naireB').addEventListener('change', e => {
+  OBOE.set('naire', e.target.checked);
+  yakinaoshi();
+});
+$('kiriB').addEventListener('change', e => {
+  OBOE.set('kiri34', e.target.checked);
+  yakinaoshi();
+});
+async function nokosuB(bun) {
+  if (!utsusu || !utsusu.f) return;
+  const r = await nokosu(utsusu.f, bun);
+  if (r === 'kyouyu' || r === 'hozon') {
+    utsushiToji();
+    tsuge(r === 'hozon' ? '保存しました' : bun ? '渡しました' : '残しました', 2.6, 2);
+  }
+}
+$('nokosu').addEventListener('click', () => nokosuB());
+$('miseru').addEventListener('click', () => nokosuB('#月蝕綺譚 #よりしろ'));
+$('uSoto').addEventListener('click', () => {
+  utsushiToji();
+  sotoHe('この窓では、撮ったものを残せないことがあります。');
+});
+$('uToji').addEventListener('click', utsushiToji);
+
+// ── かぶせの札 ──
+let fumiMae = null;
+function fumi(...n) {
+  fumiMae = document.activeElement;
+  $('fumiN').replaceChildren(
+    ...n,
+    el('button', {
+      class: 'maru',
+      'aria-label': 'とじる',
+      on: {click: fumiTojiru},
+      html: '<i><svg width="15" height="15" viewBox="0 0 24 24" stroke="#D9A94C" stroke-width="2.2"><path d="m6 6 12 12M18 6 6 18"/></svg></i>',
+    })
+  );
+  $('fumi').hidden = false;
+  kabuseru();
+  $('fumiN').scrollTop = 0;
+  const b = $('fumiN').querySelector('.oshi');
+  b && b.focus({preventScroll: true});
+}
+function fumiTojiru() {
+  const f = fumi.toji;
+  fumi.toji = null;
+  $('fumi').hidden = true;
+  kabuseru();
+  $('fumiN').replaceChildren();
+  fumiMae && fumiMae.focus && fumiMae.focus({preventScroll: true});
+  f && f(); // この中で次の札を出すことがあるので、片づけたあとに呼ぶ
+}
+const midashi = s => el('h2', {class: 'midashi', id: 'fumiD'}, s);
+const ol = l => el('ol', {}, ...l.map(s => el('li', {}, ...nb(s))));
+function tazuneru() {
+  const futatsu = typeof (window.DeviceOrientationEvent || {}).requestPermission === 'function';
+  fumi(
+    midashi('ひらく前に'),
+    el(
+      'p',
+      {},
+      futatsu
+        ? 'つぎに、端末がふたつ尋ねます。どちらも「許可」を押してください。'
+        : 'つぎに、端末がカメラのことを尋ねます。「許可」を押してください。'
+    ),
+    ol([...(futatsu ? ['動作と方向——|御霊を机に留めるため'] : []), 'カメラ——|机を映すため']),
+    el('p', {class: 'chii'}, '映像はこの端末の中だけで使い、どこにも送りません。'),
+    oshi('わかった、ひらく', () => {
+      OBOE.set('tazuneta', 1);
+      fumiTojiru();
+      kameraHe();
+    })
+  );
+}
+// 「動作と方向」を断られたとき（iPhone）。断った答えは、頁を読み直してもブラウザが覚えているので、直し方まで伝える
+function kotowareta() {
+  kotowareta.zumi = true;
+  const na = /CriOS/.test(UA) ? 'Chrome' : /FxiOS/.test(UA) ? 'Firefox' : /EdgiOS/.test(UA) ? 'Edge' : 'Safari';
+  fumi(
+    midashi('机に留まりません'),
+    el('p', {}, ...nb('「動作と方向」が許されていないので、|御霊は画面に留まったままになります。|机に立たせるには、つぎの順でどうぞ。')),
+    ol([`${na}をいちど終わらせる`, 'このページをひらき直す', '「カメラをひらく」から、|どちらも「許可」にする']),
+    oshi('このまま映す', fumiTojiru),
+    oshi(
+      'カメラを使わずに会う',
+      () => {
+        fumiTojiru();
+        kamera.tojiru('modoru');
+        heyaHe();
+      },
+      'shizu'
+    )
+  );
+}
+// アプリの中の窓（X・LINE など）で開かれているか。カメラや保存を渡してもらえないことがあるので、いつものブラウザへ案内する
+const UA = navigator.userAgent,
+  IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const HAMEKOMI = (() => {
+  try {
+    return window.self !== window.top;
+  } catch (e) {
+    return true;
+  }
+})();
+const NAKAMADO =
+  /\bLine\/|Instagram|FBA[NV]|Twitter|TikTok|musical_ly|Bytedance|Discord|; wv\)/.test(UA) ||
+  (/iPhone|iPad|iPod/.test(UA) && !/Safari\//.test(UA) && !navigator.standalone);
+// ページのリンクを写すボタン。写せない窓では、リンクをそのまま見せる
+const jushoB = u =>
+  oshi(
+    'このページのリンクを写す',
+    async e => {
+      const b = e.currentTarget.firstChild;
+      try {
+        await navigator.clipboard.writeText(u);
+        b.textContent = '写しました';
+      } catch (_) {
+        b.textContent = u.replace(/^https?:\/\//, '');
+      }
+    },
+    'shizu'
+  );
+function sotoHe(wake = 'この窓には、カメラが渡されません。') {
+  const soto = IOS ? 'Safari' : 'Chrome',
+    u = location.href.split('#')[0],
+    w = S.waku ? '#' + S.waku.key : '';
+  const saki = /\bLine\//.test(UA)
+    ? u + (u.includes('?') ? '&' : '?') + 'openExternalBrowser=1' + w
+    : IOS
+      ? 'x-safari-' + u + w
+      : `intent://${u.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end`;
+  fumi(
+    midashi(`${soto}でどうぞ`),
+    el('p', {}, `いまは、アプリの中の小さな窓でひらいています。${wake}`),
+    oshi(`${soto}でひらく`, () => {
+      location.href = saki;
+    }),
+    jushoB(u + w),
+    el('p', {class: 'chii'}, `ひらかないときは、画面の隅の「…」や「共有」から「${IOS ? 'Safariで開く' : 'ブラウザで開く'}」をえらんでください。`),
+    oshi(
+      'カメラを使わずに会う',
+      () => {
+        fumiTojiru();
+        heyaHe();
+      },
+      'shizu'
+    )
+  );
+}
+function komatta(r) {
+  if (NAKAMADO && r !== 'tsukaichu') {
+    sotoHe();
+    return;
+  }
+  const heyaB = oshi(
+      'カメラを使わずに会う',
+      () => {
+        fumiTojiru();
+        heyaHe();
+      },
+      'shizu'
+    ),
+    mou = oshi('もう一度ひらく', () => {
+      fumiTojiru();
+      if (S.tokoro === 'kamera') saikai();
+      else kameraHe();
+    });
+  if (HAMEKOMI && (r === 'kyohi' || r === 'nai')) {
+    // ほかの頁にはめ込まれた枠。親の頁が許さないかぎり、端末の設定では直らない
+    const u = location.href.split('#')[0] + (S.waku ? '#' + S.waku.key : '');
+    fumi(
+      midashi('枠の中ではひらけません'),
+      el('p', {}, 'いまは、ほかのページにはめ込まれた枠の中です。この枠には、カメラが渡されません。よりしろのページを直にひらくと使えます。'),
+      oshi('よりしろのページをひらく', () => {
+        window.open(u, '_blank', 'noopener');
+      }),
+      jushoB(u),
+      heyaB
+    );
+  } else if (r === 'kyohi')
+    fumi(
+      midashi('カメラが閉じています'),
+      el('p', {}, 'このページに、カメラの許しが出ていません。'),
+      ol(
+        IOS
+          ? ['アドレス欄の左の印|（ぁあ・≡）を押す', '「Webサイトの設定」をひらく', '「カメラ」を「許可」にする', 'ページを読み込み直す']
+          : ['アドレス欄の左の印を押す', '「カメラ」を「許可」にする', 'ページを読み込み直す']
+      ),
+      oshi('ページを読み込み直す', () => location.reload()),
+      heyaB
+    );
+  else if (r === 'machi')
+    fumi(
+      midashi('返事を待っています'),
+      el('p', {}, '端末の問いかけが出ていたら「許可」を押してください。出ていなければ、もう一度ひらいてみてください。'),
+      mou,
+      heyaB
+    );
+  else if (r === 'tsukaichu')
+    fumi(
+      midashi('カメラがふさがっています'),
+      el('p', {}, 'ほかのページやアプリがカメラを使っているようです。そちらを閉じてから、もう一度どうぞ。'),
+      mou,
+      heyaB
+    );
+  else
+    fumi(
+      midashi('カメラが見つかりません'),
+      el('p', {}, 'この端末かこの窓では、カメラを使えないようです。背景の中でなら、同じように会えます。'),
+      heyaB
+    );
+}
+function chou() {
+  const o = el(
+    'label',
+    {class: 'kiri'},
+    el('input', {
+      type: 'checkbox',
+      ...(oto.on ? {checked: true} : {}),
+      on: {
+        change: e => {
+          oto.okosu();
+          oto.setOn(e.target.checked);
+          OBOE.set('oto', e.target.checked);
+          if (e.target.checked) oto.narasu('suzu');
+        },
+      },
+    }),
+    el('i'),
+    '声と音'
+  );
+  const L = (na, u) => el('a', {href: u, target: '_blank', rel: 'noopener'}, na);
+  fumi(
+    midashi('手引き'),
+    ol([
+      '札を机や床に合わせて|「ここに呼ぶ」',
+      '触れるとこたえ、|頭はなでられます',
+      '縁のあるふたりを並べると、|話しはじめます',
+      '机をたたくと、|そこまで歩きます',
+      '体をつまむと動かせます。|二本指で大きさと向き',
+      'まるいボタンで写真。|長く押しているあいだは動画',
+      '歌の板の「動画に録る」で、|歌と舞を一曲まるごと',
+    ]),
+    el('div', {style: 'margin-top:14px'}, o),
+    el('p', {class: 'chii', style: 'margin-top:2px'}, '音が出ないときは、端末の消音も確かめてください。'),
+    ...(S.tokoro === 'kamera'
+      ? [
+          oshi(
+            '背景の中で会う',
+            () => {
+              fumiTojiru();
+              const w = S.waku || (S.nushi && S.nushi.waku);
+              modoru();
+              if (w) S.waku = w;
+              heyaHe();
+            },
+            'shizu'
+          ),
+        ]
+      : S.tokoro === 'heya'
+        ? [
+            oshi(
+              'カメラをひらく',
+              () => {
+                fumiTojiru();
+                modoru();
+                kameraMae();
+              },
+              'shizu'
+            ),
+          ]
+        : []),
+    el('h3', {}, 'うまく留まらないとき'),
+    el(
+      'p',
+      {class: 'chii'},
+      '模様や物のある、明るい所が得意です。まっさらな白い机、同じ柄が続く布やタイル、鏡やガラス、暗い所は苦手です。御霊の近くに本や小物を置くと、ぐっと落ち着きます。ずれたり、すべって見えたりしたら、「しぐさ」の「置き方」から置き直せます。'
+    ),
+    el('h3', {}, 'この道具について'),
+    el(
+      'p',
+      {class: 'chii'},
+      '『月蝕綺譚 -Luna Occulta-』（Studio VIBE／CryptoNinja 外伝）の二次創作です。公式とは関係ありません。御霊の姿・背景・歌は、公式が配っている素材をガイドラインの範囲で使っています。'
+    ),
+    el(
+      'p',
+      {class: 'chii'},
+      '御霊の3D・歌・背景：『月蝕綺譚』公式の素材蔵（3Dフィギュア：シャックさん）／動き：Quaternius（CC0）。声は、公式の声の見本をもとに作った合成音声です。見本を使えない御霊は、性格の説明から起こした見立ての声です。公式の声優・配役ではありません。'
+    ),
+    el('p', {class: 'chii'}, '机に留める仕組み「礎」、効果音、画面は自作です。カメラの映像も写真も、この端末の外へは出ません。'),
+    el(
+      'p',
+      {class: 'chii'},
+      L('二次創作ガイドライン', 'https://vibe.co.jp/luna-occulta/fanworks'),
+      '　',
+      L('作り方と素材', 'https://github.com/hiroHGxx/yorishiro')
+    ),
+    el('p', {class: 'chii', style: 'color:#9D93B5'}, `版 ${HAN}`),
+    el('button', {class: 'moji', on: {click: hikaeB}}, '調子の控えを写す（うまく動かないとき）')
+  );
+}
+// 調子の控え: うまく動かないとき、そのまま貼って渡せる一枚。端末の種類と、足あとだけ。写った物は入れない
+function hikae() {
+  const g = ba.r.getContext(),
+    x = g.getExtension('WEBGL_debug_renderer_info'),
+    k = kamera,
+    mado = [navigator.standalone && 'ホーム画面から', NAKAMADO && 'アプリの中の窓', HAMEKOMI && '枠の中'].filter(Boolean).join('・') || 'ふつうの窓';
+  return [
+    `よりしろ 調子の控え（版 ${HAN}）`,
+    UA,
+    `画面 ${innerWidth}x${innerHeight} ×${devicePixelRatio}　描く画素 ${ba.canvas.width}x${ba.canvas.height}　${mado}`,
+    `絵 ${x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '？'}　動画 ${Rokuga.kata || 'なし'}　端末のAR ${arAru() ? 'あり' : 'なし'}`,
+    `礎 ${k.jotai} 質${k.shitsu.toFixed(2)} 点${k.tenN || 0} 高さ${k.pos.y.toFixed(2)}m 画角${k.fovLong.toFixed(1)} 計算${k.shirabe.ms.toFixed(1)}ms ${k.shirabe.koma}コマ 明るさ${k.akari.l.toFixed(2)}`,
+    `速さ（30秒ごと。1秒の枚数/いちばん遅い一コマms） ${hayasa.join(' ') || 'まだ'}`,
+    '足あと（ひらいてからの秒）',
+    ...ashiato(),
+  ].join('\n');
+}
+async function hikaeB(e) {
+  const b = e.currentTarget,
+    s = hikae();
+  try {
+    await navigator.clipboard.writeText(s);
+    b.textContent = '写しました。そのまま貼って送れます';
+  } catch (_) {
+    const t = el('textarea', {readonly: true, rows: 8, 'aria-label': '調子の控え'});
+    t.value = s;
+    b.replaceWith(t);
+    t.select();
+  }
+}
+// 足あとには、替わったことだけを書き留める。速さは30秒ごとにひとつ
+const hayasa = [],
+  tome = {t: 0, n: 0, s: 0, osoi: 0, mae: {}};
+function kakitome(nama) {
+  tome.n++;
+  tome.s += nama;
+  tome.osoi = Math.max(tome.osoi, nama);
+  if (tome.s > 3e4) {
+    hayasa.push(`${Math.round((tome.n / tome.s) * 1000)}/${Math.round(tome.osoi)}`);
+    if (hayasa.length > 40) hayasa.shift();
+    tome.n = tome.s = tome.osoi = 0;
+  }
+  if ((tome.t += nama) < 250) return;
+  tome.t = 0;
+  const ima = {
+    場: S.tokoro + (S.dan ? '/' + S.dan : ''),
+    御霊: S.hito.map(m => m.waku.key).join('・') || 'なし',
+    礎: kamera.aita ? kamera.jotai + (kamera.sensorNai ? ' 傾きなし' : '') : 'とじている',
+    音: oto.c ? oto.c.state + (oto.on ? '' : ' 切') : 'まだ',
+    画素の倍率: ba.hi,
+  };
+  for (const k in ima)
+    if (tome.mae[k] !== ima[k]) {
+      tome.mae[k] = ima[k];
+      ato(`${k} ${ima[k]}`);
+    }
+}
+// 絵の土台（WebGL）が落ちて、三秒たっても戻らなければ、止まった画面のまま黙らない。ほかの札が出ているあいだは待つ
+function ochitaMiru(dt) {
+  ba.ochita += dt;
+  if (ba.ochita < 3 || !$('fumi').hidden) return;
+  if (rokuA) rokuToji(true);
+  fumi(
+    (ochitaMiru.na = midashi('絵が止まりました')),
+    el('p', {}, '端末の都合で、3Dを描けなくなりました。少し待つと戻ることがあります。戻らないときは、ひらき直すと、また会えます。'),
+    oshi('ひらき直す', () => location.reload())
+  );
+  fumi.toji = () => {
+    if (ba.ochita) ba.ochita = 1e-3;
+  };
+}
+ba.canvas.addEventListener('webglcontextrestored', () => ochitaMiru.na && ochitaMiru.na.isConnected && fumiTojiru()); // 別の札に替わっていたら、それは閉じない
+const kameraMae = () => {
+  oto.okosu();
+  if (NAKAMADO && !kameraMae.soto) {
+    kameraMae.soto = true; // 案内は一度。もう一度押されたら、この窓のまま試す
+    sotoHe();
+  } else if (OBOE.get('tazuneta') || !yubi) kameraHe();
+  else tazuneru();
+};
+
+// ── 端末のARへ渡す ──
+async function arHe(m) {
+  utaOwari(false);
+  // 撮影の口はひとつしかないので、渡すあいだは閉じる。戻ってきたときの札は、先に出しておく（戻った合図が来ないことがある）
+  const akeru = () => {
+    if (!kamera.aita) return;
+    S.hanashita = {p: kamera.pos.clone(), q: kamera.q.clone()};
+    kamera.tojiru();
+    okaeri('ARへ渡しているあいだ、カメラを閉じていました。');
+  };
+  const mi = el('i'),
+    b = oshi('支度しています…', () => {}, 'omo', {disabled: true});
+  let url = null;
+  fumi(
+    midashi('端末のARで置く'),
+    el('p', {}, `${m.hito.na}の姿を、iPhone のARへ写しています。`),
+    el('div', {class: 'michi', style: 'margin:16px 0 0'}, mi),
+    b,
+    ol([
+      '「ARで見ますか」と尋ねられたら、|見るほうをえらぶ', // 新しい iOS は、ひらく前にいちど尋ねる
+      'ひらいたら、|画面の上の「AR」をえらぶ',
+      '床や机に向けると立ちます。|つまむと大きさが変わります',
+      '左上の ✕ で戻ります',
+    ])
+  );
+  let yame = false;
+  arHe.ima = true;
+  fumi.toji = () => {
+    yame = true;
+    arHe.ima = false;
+    setTimeout(() => url && URL.revokeObjectURL(url), 60000);
+    if (S.hanashita && S.tokoro === 'kamera' && !kamera.aita) okaeri('席を外しているあいだ、カメラを閉じていました。');
+  };
+  try {
+    const f = await watasu.junbi(m, {
+      onProgress: v => {
+        mi.style.width = Math.round(v * 100) + '%';
+      },
+    });
+    if (yame) return;
+    url = URL.createObjectURL(f);
+    mi.style.width = '100%';
+    const n = oshi('ARをひらく', () => {
+      fumiTojiru();
+      akeru();
+      watasu.hiraku(url);
+    });
+    b.replaceWith(n);
+    n.focus({preventScroll: true});
+  } catch (e) {
+    console.error(e);
+    if (!yame) {
+      fumiTojiru();
+      tsuge('ARへ渡せませんでした。|もう一度お試しください', 5, 3);
+    }
+  }
+}
+
+// ── 釦 ──
+document.addEventListener(
+  'click',
+  e => {
+    if (!e.isTrusted) return; // 指で押したときだけ。手ごたえを借りるための隠し釦（tegotae）では鳴らさない
+    const b = e.target.closest && e.target.closest('button,label,a');
+    if (!b) return;
+    oto.okosu();
+    const s = b.dataset ? b.dataset.oto : '';
+    if (s !== '-' && b.id !== 'shatta') oto.narasu(s || 'osu');
+  },
+  true
+);
+$('hiraku').addEventListener('click', kameraMae);
+$('heyaE').addEventListener('click', heyaHe);
+$('yobu').addEventListener('click', yobu);
+$('yame').addEventListener('click', oriru);
+$('modoru').addEventListener('click', modoru);
+$('chouB').addEventListener('click', chou);
+$('bShigusa').addEventListener('click', () => itaHiraku('itaS'));
+$('bMitama').addEventListener('click', () => itaHiraku('itaM'));
+for (const b of document.querySelectorAll('[data-toji]')) b.addEventListener('click', itaTojiru);
+$('fumi').addEventListener('click', e => {
+  if (e.target === $('fumi')) fumiTojiru();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (!$('fumi').hidden) fumiTojiru();
+    else if (!$('utsushi').hidden) utsushiToji();
+    else itaTojiru();
+  }
+  if (e.key === 'Tab') {
+    const k = !$('fumi').hidden ? $('fumi') : !$('utsushi').hidden ? $('utsushi') : null;
+    if (!k) return;
+    const f = [...k.querySelectorAll('button:not([disabled]),a,input,video')].filter(x => (x.type === 'checkbox' ? x.parentElement : x).offsetParent);
+    if (!f.length) return;
+    const a = document.activeElement;
+    if ((e.shiftKey && a === f[0]) || !k.contains(a)) {
+      e.preventDefault();
+      f[f.length - 1].focus();
+    } else if (!e.shiftKey && a === f[f.length - 1]) {
+      e.preventDefault();
+      f[0].focus();
+    }
+  }
+});
+
+// 裏に回ったら、カメラはすぐ手放す。戻っても勝手には開かない（iPhone は指で触れないと開けない）
+document.addEventListener('visibilitychange', () => {
+  ato(document.hidden ? '裏へ回った' : '表へ戻った');
+  if (document.hidden) {
+    yubiYame();
+    if (rokuA) rokuToji();
+    if (mai.mai) utaOwari(false);
+    if (kamera.aita) {
+      S.hanashita = {p: kamera.pos.clone(), q: kamera.q.clone()};
+      kamera.tojiru('ura');
+    }
+  } else if (S.hanashita && S.tokoro === 'kamera') okaeri('席を外しているあいだ、カメラを閉じていました。');
+});
+// 使っている途中で、端末の側からカメラを切られた（ほかのアプリが使いはじめた・頁の設定で止めた）。画面が止まったまま黙らない
+kamera.owatta = riyuu => {
+  if (riyuu !== 'kireta' || S.tokoro !== 'kamera' || document.hidden) return;
+  if (rokuA) rokuToji();
+  if (mai.mai) utaOwari(false);
+  S.hanashita = {p: kamera.pos.clone(), q: kamera.q.clone()};
+  okaeri('ほかのアプリがカメラを使いはじめたか、ページの設定で止められたようです。', 'カメラが閉じました');
+};
+// 戻ってきたときの札。× で閉じても、続きに戻る
+function okaeri(s, na = 'おかえりなさい') {
+  if (okaeri.ima || arHe.ima) return; // ARの支度の札が出ているあいだは、それを閉じたあとで出す（arHe）
+  if (rokuA || rokuga.shiageA || !$('utsushi').hidden) {
+    okaeri.ato = [s, na]; // 録ったものを仕上げている・見せているあいだは、写しを閉じたあとで出す（koma）
+    return;
+  }
+  okaeri.ato = null;
+  okaeri.ima = true;
+  let yame = false;
+  fumi(
+    midashi(na),
+    el('p', {}, s),
+    oshi('カメラをひらく', fumiTojiru),
+    oshi(
+      'はじめの画面へ',
+      () => {
+        yame = true;
+        fumiTojiru();
+        modoru();
+      },
+      'shizu'
+    )
+  );
+  fumi.toji = () => {
+    okaeri.ima = false;
+    if (!yame) saikai();
+  };
+}
+addEventListener('pagehide', () => {
+  if (kamera.aita) kamera.tojiru('ura');
+});
+async function saikai() {
+  oto.okosu();
+  const y = await Kamera.yurushi();
+  S.kotowari = y === 'dame';
+  const r = await kamera.hiraku();
+  if (r !== 'ok') {
+    if (r !== 'yame') komatta(r);
+    return;
+  }
+  ba.shiku('utsuru');
+  S.hikitsugi = S.hanashita && {...S.hanashita, naka: true};
+  S.hanashita = null;
+}
+
+// ── 寸法 ──
+function hakaru() {
+  const w = $('ne').clientWidth,
+    h = $('ne').clientHeight;
+  if (!w || !h) return;
+  if (rokuA && (w !== ba.w || h !== ba.h)) rokuToji(); // 録っている途中で画面の形が替わると、動画が壊れるので、そこまでで仕上げる
+  ba.resize(w, h, Math.min(devicePixelRatio || 1, yubi ? 2.5 : 2));
+  const c = getComputedStyle($('ue'));
+  ba.uwa.ue = (parseFloat(c.paddingTop) || 6) + 50;
+  ba.uwa.ueS = (parseFloat(c.paddingTop) || 6) + 2;
+  ba.uwa.shita = 122 + (parseFloat(getComputedStyle($('dougu')).paddingBottom) || 12) - 12;
+  kaimakuOki();
+  if (S.tokoro === 'heya' && S.hito.length) {
+    itaHakaru();
+    heya.update(0, ba.cam, true);
+    ichiAwase();
+  }
+}
+// 開幕の立ち位置を、文字と釦の空きに合わせる
+const KAI = {...HEYA_BY.yoi};
+function kaimakuOki() {
+  const k = $('kaimaku');
+  if (S.tokoro !== 'kaimaku' || k.hidden) return;
+  const s = k.querySelector('.shita').getBoundingClientRect(),
+    y = hiroi.matches;
+  const ue = Math.max(26, ba.h * 0.045),
+    shita = y ? ba.h * 0.86 : s.top + 40;
+  KAI.ashi = [y ? clamp((s.left + ba.w * 0.1) / 2 / ba.w, 0.28, 0.4) : 0.545, shita / ba.h];
+  KAI.ok = clamp((shita - ue) / ba.h / 1.13, 0.2, 0.62);
+  KAI.hor = 0.3;
+}
+new ResizeObserver(hakaru).observe($('ne'));
+addEventListener('orientationchange', () => setTimeout(hakaru, 300));
+
+// 端末の傾きで、背景をわずかに見まわす
+addEventListener('deviceorientation', e => {
+  if (S.tokoro === 'kamera' || e.gamma === null) return;
+  const k = S.katamuki0 || (S.katamuki0 = {g: e.gamma, b: e.beta});
+  k.g += (e.gamma - k.g) * 0.01;
+  k.b += (e.beta - k.b) * 0.01;
+  heya.katamuku((e.gamma - k.g) / 22, (e.beta - k.b) / 22);
+});
+addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse' && S.tokoro !== 'kamera') heya.katamuku((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
+});
+
+// 礎の原点が替わったとき（持ち替え・カメラの開き直し）、御霊の並びを、いま見ている所へ引き継ぐ。mannaka なら並びの中心を見ている所へ
+const mieru = (p, q) => {
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(q),
+    y = Math.atan2(-f.x, -f.z);
+  const d = f.y < -0.08 ? Math.min(1.2, -p.y / f.y) : 0.7;
+  return {x: p.x + f.x * d, z: p.z + f.z * d, y};
+};
+function hikkoshi(a, b, mannaka) {
+  // 置き直しの途中の一人も数える（やめたときに立ちなおす、もとの所を持っている）
+  const H = S.okinaosu && S.matsu ? [...S.hito, S.matsu] : S.hito;
+  if (!H.length) return;
+  const o = mieru(a.p, a.q),
+    n = mieru(b.p, b.q),
+    d = n.y - o.y,
+    c = Math.cos(d),
+    s = Math.sin(d);
+  if (mannaka) {
+    o.x = H.reduce((v, m) => v + m.ne.position.x, 0) / H.length;
+    o.z = H.reduce((v, m) => v + m.ne.position.z, 0) / H.length;
+  }
+  for (const m of H) {
+    const x = m.ne.position.x - o.x,
+      z = m.ne.position.z - o.z;
+    m.ne.position.x = n.x + x * c + z * s;
+    m.ne.position.z = n.z - x * s + z * c;
+    m.muki += d;
+    m.ne.rotation.y += d;
+  }
+  S.mato = null;
+  S.akariMuki = (S.akariMuki || 0) + d;
+  akariAwase();
+}
+kamera.utsutta = a => {
+  S.hikitsugi = a;
+};
+
+// ── 毎コマ ──
+let mae = 0,
+  ashiT = 0,
+  hazure = 0;
+const hakaT = {n: 0, s: 0, i: 0};
+function koma(t) {
+  requestAnimationFrame(koma);
+  if (document.hidden) {
+    mae = t;
+    return;
+  }
+  const nama = t - mae,
+    dt = clamp(nama / 1000, 0.001, 0.05),
+    jitsu = Math.min(nama / 1000, 0.25); // 見張りの秒は、遅い端末でも本当の秒で数える（一度の引っかかりでは、進みすぎない）
+  mae = t;
+  kakitome(nama);
+  if (okaeri.ato && !rokuA && !rokuga.shiageA && $('utsushi').hidden) {
+    const a = okaeri.ato;
+    okaeri.ato = null;
+    if (S.hanashita && S.tokoro === 'kamera' && !kamera.aita) okaeri(...a);
+  }
+  if (ba.ochita) ochitaMiru(jitsu);
+  if (tsugeT > 0 && (tsugeT -= dt) <= 0) tsugeKesu();
+  // カメラ
+  if (S.tokoro === 'kamera') {
+    kamera.miharu(jitsu);
+    kamera.awaseru(ba.cam); // 閉じているあいだは、最後の姿勢のまま
+    if (S.hikitsugi && kamera.ima) {
+      const a = S.hikitsugi,
+        b = {p: kamera.pos.clone(), q: kamera.q.clone(), naka: a.naka};
+      hikkoshi(a, b, a.naka);
+      S.hikitsugi = kamera.jotai === 'hajime' ? b : null;
+    } // 開き直し・持ち替えのあと、机をつかむまでは見ている所に付いてくる
+    if (kamera.akari.atarashii) {
+      kamera.akari.atarashii = false;
+      ba.terasu(kamera.akari.l, kamera.akari.rgb);
+    }
+    if (S.dan === 'oku') matoUpdate(dt);
+    annai(dt);
+  } else {
+    heya.ima = S.tokoro === 'kaimaku' ? KAI : HEYA_BY[S.heya];
+    heya.take = TAKE_KAIMAKU;
+    if (!(te && te.dan === 'motsu'))
+      heya.mokuteki = S.nushi && S.tokoro === 'heya' ? (mai.mai && S.hito.length > 1 ? naka() : S.nushi.ne.position) : null;
+    heya.seiTo = S.nushi && S.nushi.ne.visible && S.tokoro === 'heya' ? clamp(S.nushi.teppen(_v).y / S.nushi.take / 1.06, 0.45, 1.1) : 1;
+    heya.butai = mai.mai && S.tokoro === 'heya' && !yurui.matches && !S.jibunYori ? 1 + (mai.yori - 1) * [1, 0.34, 0.12][S.hito.length - 1] : 0;
+    // 板が出ているあいだは、板の上に立たせる。背の丈と吹き出しが入りきらないときは、顔のほうを残して、足もとを板のうしろへ
+    heya.ashiYTo = itaUe ? clamp(Math.max(itaUe - 14, tatePx + ba.uwa.ueS + 78) / ba.h, 0.34, 0.84) : clamp(1 - 150 / ba.h, 0.7, 0.84);
+    heya.update(dt, ba.cam, yurui.matches);
+  }
+  // 御霊
+  if (te && te.dan === 'motsu' && te.saki) {
+    const p = te.m.ne.position,
+      k = 1 - Math.exp(-dt * 16);
+    p.x += (te.saki[0] - p.x) * k;
+    p.z += (te.saki[1] - p.z) * k;
+    akariAwase();
+  }
+  mai.update();
+  let aruiteru = false;
+  for (const m of [...S.hito, ...S.kaeru]) {
+    m.update(dt, ba.cam);
+    if (m.saki) {
+      aruiteru = true;
+      if ((m.ashiT = (m.ashiT || 0) - dt) <= 0) {
+        m.ashiT = m.saki.run ? 0.19 : 0.27;
+        m.ashiK = !m.ashiK;
+        oto.narasu('ashi', m.ashiK ? 1 : 0);
+      }
+    }
+    if (m.tsuita) {
+      m.tsuita = false;
+      akariAwase();
+    }
+    if (m.chakuchi) {
+      m.chakuchi = false;
+      oto.narasu('chaku');
+      tegotae();
+      akariAwase();
+      m.kao.set('H', 1.2);
+    }
+    if (m.damatte > 0) m.damatte -= dt;
+    if (
+      m.sasoi > 0 &&
+      !mai.mai &&
+      !m.saki &&
+      !m.tsumande &&
+      !te &&
+      S.dan === 'iru' &&
+      !oto.koeIma.has(m) &&
+      $('utsushi').hidden &&
+      (m.sasoi -= dt) <= 0 &&
+      m === S.nushi
+    ) {
+      iu(m, 3);
+      const k = {D: 'koshi', N: 'koshi', H: 'banzai', O: 'banzai', S: 'kyoshu', K: 'yubi', Y: 'hoho'}[m.hito.kao[3]] || 'kyoshu';
+      if (m.dekiru(k) && m.hito.id !== 'karma') {
+        m.shigusa(k);
+        yasumu(m, 5);
+      }
+    }
+    m.teppen(_v).project(ba.cam);
+    const x = (_v.x * 0.5 + 0.5) * ba.w,
+      y = (-_v.y * 0.5 + 0.5) * ba.h,
+      soto = _v.z > 1 || x < -30 || x > ba.w + 30 || y > ba.h + 20 || y < -ba.h * 0.4;
+    _v.copy(m.ne.position).project(ba.cam);
+    ba.uwa.yoseru(m, x, y, dt, !soto && m.miesou > 0.5, (-_v.y * 0.5 + 0.5) * ba.h);
+  }
+  if (aruiteru) akariAwase();
+  {
+    let r = 0;
+    const A = (ba.uwa.atama = []);
+    ba.uwa.aki = !tsugeIma;
+    tatePx = 0;
+    for (const m of S.hito) {
+      const ashi = _v.copy(m.ne.position).project(ba.cam).y;
+      _v.copy(m.ne.position).y += m.teppenHi * m.take;
+      tatePx = Math.max(tatePx, (_v.project(ba.cam).y - ashi) * 0.5 * ba.h);
+      // 頭の丸さは、頭の中心と、そこから画面の横へ頭の半分だけずらした点を、どちらも画面に写して測る（部屋では絵の一部を切り出して映すので、画角からは出せない）
+      m.atamaPos(_v);
+      _w.setFromMatrixColumn(ba.cam.matrixWorld, 0)
+        .multiplyScalar(m.take * 0.23)
+        .add(_v)
+        .project(ba.cam);
+      _v.project(ba.cam);
+      const x = (_v.x * 0.5 + 0.5) * ba.w;
+      r = Math.max(r, x);
+      A.push([x, (0.5 - _v.y * 0.5) * ba.h, (_w.x - _v.x) * 0.5 * ba.w]);
+    }
+    ba.uwa.shiUpdate(dt, r + ba.h * 0.3);
+    // 板の横に並びきらないときは、そのぶんだけ引いて見せる
+    const hiki =
+      ba.uwa.haba && S.tokoro === 'heya' && A.length > 1 && (mai.mai || heya.yoriTo < 1.05)
+        ? clamp(
+            ((Math.max(...A.map(a => a[0] + a[2] * 1.35)) - Math.min(...A.map(a => a[0] - a[2] * 1.35))) * heya.hiki) /
+              heya.yori /
+              (ba.uwa.haba - 32),
+            1,
+            1.4
+          )
+        : 1;
+    if (Math.abs(hiki - heya.hikiTo) > 0.02 || hiki === 1) heya.hikiTo = hiki;
+  }
+  if (rokuA) {
+    const b = rokuga.byou;
+    $('rokuM').setAttribute('stroke-dasharray', `${Math.min(100, (b / rokuMade) * 100)} 100`);
+    $('rokuB').textContent = `録っています　${b.toFixed(1)} 秒${rokuTsuzuku ? '　もう一度押すと止まります' : ''}`;
+    if (b >= rokuMade || rokuga.tomatta) rokuToji();
+  }
+  ba.egaku(dt);
+  // 重いときは、画素を少しずつ粗くする
+  if (!rokuA && nama < 200) {
+    hakaT.s += nama;
+    if (++hakaT.n >= 70) {
+      const a = hakaT.s / hakaT.n;
+      hakaT.n = hakaT.s = 0;
+      karuku(a);
+      shirabeA = a;
+    }
+  }
+  if (shirabeOn) shirabe();
+}
+let shirabeA = 0;
+const karu = {dan: 0, mae: 0, kotei: false, matsu: 2};
+function karuku(a) {
+  if (karu.matsu-- > 0 || karu.kotei) return;
+  if (karu.tameshi) {
+    karu.tameshi = false;
+    if (a > karu.mae * 0.93) {
+      karu.dan--;
+      karu.kotei = true;
+      ba.bai([1, 0.85, 0.72, 0.6][karu.dan]);
+      return;
+    }
+  }
+  if (a > 24 && karu.dan < 3) {
+    karu.mae = a;
+    karu.dan++;
+    karu.tameshi = true;
+    karu.matsu = 1;
+    ba.bai([1, 0.85, 0.72, 0.6][karu.dan]);
+  }
+}
+
+// 札の置き場: 画面のまん中の、その先の机
+function matoUpdate(dt) {
+  const y = yukaTen(ba.w / 2, ba.h * 0.46),
+    jun = (kamera.jotai !== 'hajime' && kamera.jotai !== 'yameta') || kamera.sensorNai,
+    d = y ? Math.hypot(y.x - ba.cam.position.x, y.z - ba.cam.position.z) : 9,
+    ok = y && jun && d < 1.7;
+  if (ok) {
+    [y.x, y.z] = yokeru(y.x, y.z, S.take, null, S.mato);
+    const muki = Math.atan2(ba.cam.position.x - y.x, ba.cam.position.z - y.z),
+      k = 1 - Math.exp(-dt * 13);
+    if (!S.mato) {
+      S.mato = {x: y.x, z: y.z, muki};
+    } else {
+      S.mato.x += (y.x - S.mato.x) * k;
+      S.mato.z += (y.z - S.mato.z) * k;
+      let a = muki - S.mato.muki;
+      a -= Math.round(a / Math.PI / 2) * Math.PI * 2;
+      S.mato.muki += a * k;
+    }
+    ba.fuda.oku(S.mato.x, S.mato.z, S.mato.muki, S.take);
+  } else if (S.mato) {
+    S.mato = null;
+    ba.fuda.shimau();
+  }
+  if (!!S.mato !== matoUpdate.mae) {
+    matoUpdate.mae = !!S.mato;
+    okuKoushin();
+    if (S.mato) for (const k of ['hajime', 'ue']) tsugeKesu(ANNAI[k][0]);
+  }
+}
+// 留まりにくいときの、ひとこと（[言葉, 出している秒, 何回つづいたら出すか（0.3秒ごと）]）
+const ANNAI = {
+  nashi: ['この端末は傾きを読めないので、|画面に留めて映します', 5, 12],
+  kotowari: ['「動作と方向」が閉じているので、|画面に留めて映しています', 5, 12],
+  kurai: ['少し暗いようです。|明るい所だと、よく留まります', 3, 4],
+  hajime: ['机や床を映して、|ゆっくり左右に動かしてください', 2, 1],
+  mishinau: ['見失いました。|はじめの所を、ゆっくり映してください', 2, 3],
+  hayai: ['もう少し、ゆっくり', 1.2, 2],
+  muji: ['無地の所は苦手です。|模様や物のある所へ', 3, 4],
+  mayou: ['ここだと留まりにくいようです。|本や小物を、|そばに置いてみてください', 3, 10],
+  naosu: ['戻らないときは、|「しぐさ」の「置き方」から|置き直せます', 4, 0],
+  ue: ['もう少し、下へ向けてください', 1.2, 2],
+};
+function annai(dt) {
+  if (!kamera.aita) return;
+  const j = kamera.jotai,
+    a = annai;
+  a.t = (a.t || 0) + dt;
+  if (a.t < 0.3) return;
+  a.t = 0;
+  let n = '';
+  if (kamera.sensorNai) n = S.kotowari ? 'kotowari' : 'nashi';
+  else if (kamera.akari.l < 0.1) n = 'kurai';
+  else if (j === 'hajime') n = 'hajime';
+  else if (j !== 'otte' && kamera.moyou < 0.22)
+    n = 'muji'; // まっさらな面では見失ったままになるので、mishinau より先に見る
+  else if (j === 'mishinau') n = 'mishinau';
+  else if (kamera.hayai) n = 'hayai';
+  else if (j === 'ayau')
+    n = 'mayou'; // 布やタイルのように同じ柄が続くと、言い切らずに待ちつづける
+  else if (S.dan === 'oku' && !S.mato) n = 'ue';
+  a.k = n === a.n ? (a.k || 0) + 1 : 0;
+  a.n = n;
+  if (!n) return;
+  // 八秒たっても戻らなければ、置き直す道を伝える
+  const T = ANNAI[S.dan === 'iru' && (n === 'mishinau' || n === 'mayou') && a.k > 26 ? 'naosu' : n];
+  if (a.k >= T[2]) {
+    if (kamera.sensorNai && a.nashi) return;
+    a.nashi = kamera.sensorNai;
+    tsuge(T[0], T[1], 2);
+  }
+}
+// 検分（#shirabe を付けて開くと出る）
+const shirabeOn = /shirabe|debug/.test(location.hash);
+if (shirabeOn) {
+  $('shirabe').hidden = false;
+  $('ten').hidden = false;
+}
+function shirabe() {
+  const k = kamera,
+    p = ba.cam.position;
+  $('shirabe').textContent =
+    `${HAN}\n${(1000 / (shirabeA || 16.7)).toFixed(0)}fps 画素${ba.canvas.width}x${ba.canvas.height} 倍${ba.hi}\n礎 ${k.jotai} 質${k.shitsu.toFixed(2)} 点${k.tenN || 0} ${k.shirabe.ms.toFixed(1)}ms ${k.shirabe.koma}\n映像 ${k.vw || 0}x${k.vh || 0} 画角${k.fovLong.toFixed(1)}\n位置 ${p.x.toFixed(2)} ${p.y.toFixed(2)} ${p.z.toFixed(2)} 明${k.akari.l.toFixed(2)}\n描画${ba.r.info.render.calls} 三角${(ba.r.info.render.triangles / 1000).toFixed(0)}k\n${ashiato(8).join('\n')}`;
+  const c = $('ten');
+  if (S.tokoro !== 'kamera' || !k.ishizue) {
+    c.width = 1;
+    return;
+  }
+  if (c.width !== ba.w) {
+    c.width = ba.w;
+    c.height = ba.h;
+  }
+  const x = c.getContext('2d');
+  x.clearRect(0, 0, c.width, c.height);
+  for (const q of k.ten()) {
+    x.fillStyle = {plane: '#F0CE7E', free: '#7fb0ff', new: '#fff', out: '#C93A2E', miss: '#555'}[q.state] || '#fff';
+    x.fillRect(q.x - 2, q.y - 2, 4, 4);
+  }
+}
+
+// ── はじまり ──
+retsu('kRetsu');
+retsu('oRetsu');
+ba.terasuYoi(1);
+hakaru();
+requestAnimationFrame(koma);
+erabu(hajimeNo());
+// はじめに立つ御霊。住所の # で名指しされていればその子。その日はじめてなら今日の御霊、同じ日にひらき直したなら前にえらんだ子
+function hajimeNo() {
+  let h = location.hash.slice(1);
+  try {
+    h = decodeURIComponent(h);
+  } catch (e) {} // 途中で切れた住所。読めないだけで、止まらない
+  for (const x of h.split('&')) {
+    const w = WAKU_BY[x] || WAKU.find(w => w.e.na === x);
+    if (w) return w;
+  }
+  const d = new Date(),
+    hi = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+  if (OBOE.get('hi') === hi && WAKU_BY[OBOE.get('saigo')]) return WAKU_BY[OBOE.get('saigo')];
+  OBOE.set('hi', hi);
+  return WAKU_BY[KYOU];
+}
+if (document.fonts && document.fonts.ready)
+  document.fonts.ready.then(() => {
+    kaimakuOki();
+    if (S.waku) {
+      ba.fuda.na = null;
+      ba.fuda.kaku(S.waku.e.na);
+    }
+  });
+if (!yubi) {
+  $('hiraku').classList.replace('omo', 'shizu');
+  $('heyaE').classList.replace('shizu', 'omo');
+  $('hiraku').before($('heyaE'));
+}
+window.__yori = {
+  S,
+  ba,
+  kamera,
+  heya,
+  oto,
+  mai,
+  erabu,
+  yobu,
+  kotae,
+  iu,
+  toru,
+  WAKU_BY,
+  modoru,
+  heyaHe,
+  kameraHe,
+  UTA,
+  utau,
+  utaOwari,
+  narabe,
+  heyaKae,
+  isshoni,
+  irekae,
+  HEYA_BY,
+  OBOE,
+  tsuge,
+};

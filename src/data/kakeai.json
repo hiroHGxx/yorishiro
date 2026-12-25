@@ -1,0 +1,488 @@
+[
+ {
+  "id": "izuna-uka-1",
+  "kumi": [
+   "izuna",
+   "uka"
+  ],
+  "gyou": [
+   {
+    "dare": "izuna",
+    "s": "宇迦、しっぽが焦げているわよ。また火の近くにいたでしょう",
+    "kao": "S",
+    "file": "k-izuna-uka-1-1.m4a",
+    "sec": 5.2
+   },
+   {
+    "dare": "uka",
+    "s": "ちょっと、焔と遊んだだけよ。心配しすぎ！",
+    "kao": "W",
+    "file": "k-izuna-uka-1-2.m4a",
+    "sec": 3.98
+   }
+  ]
+ },
+ {
+  "id": "izuna-uka-2",
+  "kumi": [
+   "uka",
+   "izuna"
+  ],
+  "gyou": [
+   {
+    "dare": "uka",
+    "s": "見て見て！　あたしの九尾、今日もいちばんきれいでしょ？",
+    "kao": "D",
+    "file": "k-izuna-uka-2-1.m4a",
+    "sec": 4.88
+   },
+   {
+    "dare": "izuna",
+    "s": "ええ、きれいね。でも、まわりは焦がさないでちょうだい",
+    "kao": "H",
+    "file": "k-izuna-uka-2-2.m4a",
+    "sec": 4.69
+   }
+  ]
+ },
+ {
+  "id": "sakuya-kohaku-1",
+  "kumi": [
+   "kohaku",
+   "sakuya"
+  ],
+  "gyou": [
+   {
+    "dare": "kohaku",
+    "s": "咲耶さん、あの……お隣に立っても、いいでしょうか",
+    "kao": "Y",
+    "file": "k-sakuya-kohaku-1-1.m4a",
+    "sec": 5.22
+   },
+   {
+    "dare": "sakuya",
+    "s": "いいに決まってるでしょ。ほら、もっとこっちおいで",
+    "kao": "H",
+    "file": "k-sakuya-kohaku-1-2.m4a",
+    "sec": 3.81
+   }
+  ]
+ },
+ {
+  "id": "sakuya-kohaku-2",
+  "kumi": [
+   "sakuya",
+   "kohaku"
+  ],
+  "gyou": [
+   {
+    "dare": "sakuya",
+    "s": "あんたのそのお面、かっこいいよね。ちょっとだけ貸して？",
+    "kao": "K",
+    "file": "k-sakuya-kohaku-2-1.m4a",
+    "sec": 4.02
+   },
+   {
+    "dare": "kohaku",
+    "s": "だ、だめです。……これは、顔に降ろすためのお面なので",
+    "kao": "Y",
+    "file": "k-sakuya-kohaku-2-2.m4a",
+    "sec": 5.05
+   }
+  ]
+ },
+ {
+  "id": "sakuya-tart-1",
+  "kumi": [
+   "tart",
+   "sakuya"
+  ],
+  "tsukue": true,
+  "gyou": [
+   {
+    "dare": "tart",
+    "s": "咲耶ちゃん、このつくえ、ひだまりみたいだねえ〜",
+    "kao": "H",
+    "file": "k-sakuya-tart-1-1.m4a",
+    "sec": 4.86
+   },
+   {
+    "dare": "sakuya",
+    "s": "でしょ？　あんたとなら、のんびり昼寝もできそうだよ",
+    "kao": "O",
+    "file": "k-sakuya-tart-1-2.m4a",
+    "sec": 3.6
+   }
+  ]
+ },
+ {
+  "id": "sakuya-tart-2",
+  "kumi": [
+   "sakuya",
+   "tart"
+  ],
+  "gyou": [
+   {
+    "dare": "sakuya",
+    "s": "ほら、起きなって。撮ってもらってるよ",
+    "kao": "K",
+    "file": "k-sakuya-tart-2-1.m4a",
+    "sec": 3.06
+   },
+   {
+    "dare": "tart",
+    "s": "は〜い。ゆっくり、にっこりするねえ〜",
+    "kao": "H",
+    "file": "k-sakuya-tart-2-2.m4a",
+    "sec": 3.75
+   }
+  ]
+ },
+ {
+  "id": "janome-orochi-1",
+  "kumi": [
+   "janome",
+   "orochi"
+  ],
+  "gyou": [
+   {
+    "dare": "janome",
+    "s": "オロチ〜、ここ雨ふらないから、傘がひまそうだよ",
+    "kao": "H",
+    "file": "k-janome-orochi-1-1.m4a",
+    "sec": 5.3
+   },
+   {
+    "dare": "orochi",
+    "s": "あらあら。傘のかわりに、わたくしのとぐろでよろしければ",
+    "kao": "S",
+    "file": "k-janome-orochi-1-2.m4a",
+    "sec": 5.28
+   }
+  ]
+ },
+ {
+  "id": "janome-orochi-2",
+  "kumi": [
+   "orochi",
+   "janome"
+  ],
+  "gyou": [
+   {
+    "dare": "orochi",
+    "s": "雨も降らないのに傘をひらいては、いけませんわよ",
+    "kao": "S",
+    "file": "k-janome-orochi-2-1.m4a",
+    "sec": 4.33
+   },
+   {
+    "dare": "janome",
+    "s": "あ、ほんとだ。ひらいてたの、気づかなかったよ",
+    "kao": "W",
+    "file": "k-janome-orochi-2-2.m4a",
+    "sec": 4.49
+   }
+  ]
+ },
+ {
+  "id": "towa-setsuna-1",
+  "kumi": [
+   "setsuna",
+   "towa"
+  ],
+  "tsukue": true,
+  "gyou": [
+   {
+    "dare": "setsuna",
+    "s": "トワねえ、見て見て、机のはしからはしまで三歩だった！",
+    "kao": "O",
+    "file": "k-towa-setsuna-1-1.m4a",
+    "sec": 4.75
+   },
+   {
+    "dare": "towa",
+    "s": "ふふ。わたしは一歩も動いてないけど、ぜんぶ見てたよ",
+    "kao": "H",
+    "file": "k-towa-setsuna-1-2.m4a",
+    "sec": 4.8
+   }
+  ]
+ },
+ {
+  "id": "towa-setsuna-2",
+  "kumi": [
+   "towa",
+   "setsuna"
+  ],
+  "gyou": [
+   {
+    "dare": "towa",
+    "s": "セツナ、走る前に、まずあるじどのにごあいさつだよ",
+    "kao": "N",
+    "file": "k-towa-setsuna-2-1.m4a",
+    "sec": 4.77
+   },
+   {
+    "dare": "setsuna",
+    "s": "あっ、忘れてました！　おじゃましてます、あるじどの！",
+    "kao": "R",
+    "file": "k-towa-setsuna-2-2.m4a",
+    "sec": 4.31
+   }
+  ]
+ },
+ {
+  "id": "atoza-aun-1",
+  "kumi": [
+   "aun",
+   "atoza"
+  ],
+  "gyou": [
+   {
+    "dare": "aun",
+    "s": "姉さま……あの、手を、つないでいても……いいですか",
+    "kao": "Y",
+    "file": "k-atoza-aun-1-1.m4a",
+    "sec": 5.35
+   },
+   {
+    "dare": "atoza",
+    "s": "好きにしな。……離すんじゃないよ",
+    "kao": "H",
+    "file": "k-atoza-aun-1-2.m4a",
+    "sec": 2.73
+   }
+  ]
+ },
+ {
+  "id": "atoza-aun-2",
+  "kumi": [
+   "atoza",
+   "aun"
+  ],
+  "gyou": [
+   {
+    "dare": "atoza",
+    "s": "団子は食ったかい。腹が減ってちゃ、守れるもんも守れないよ",
+    "kao": "N",
+    "file": "k-atoza-aun-2-1.m4a",
+    "sec": 4.9
+   },
+   {
+    "dare": "aun",
+    "s": "はい、姉さま。……ふたつ、食べました",
+    "kao": "H",
+    "file": "k-atoza-aun-2-2.m4a",
+    "sec": 3.85
+   }
+  ]
+ },
+ {
+  "id": "atoza-rotton-1",
+  "kumi": [
+   "rotton",
+   "atoza"
+  ],
+  "gyou": [
+   {
+    "dare": "rotton",
+    "s": "アトザさま……ここ、あったかいよ……",
+    "kao": "H",
+    "file": "k-atoza-rotton-1-1.m4a",
+    "sec": 3.83
+   },
+   {
+    "dare": "atoza",
+    "s": "ああ、見てるよ。眠くなったら、寄りかかりな",
+    "kao": "S",
+    "file": "k-atoza-rotton-1-2.m4a",
+    "sec": 4.39
+   }
+  ]
+ },
+ {
+  "id": "sasura-tobari-1",
+  "kumi": [
+   "sasura",
+   "tobari"
+  ],
+  "tsukue": true,
+  "gyou": [
+   {
+    "dare": "sasura",
+    "s": "見よ！　我が降臨に、この机もひれ伏しておるわ！",
+    "kao": "D",
+    "file": "k-sasura-tobari-1-1.m4a",
+    "sec": 5.41
+   },
+   {
+    "dare": "tobari",
+    "s": "はい、姫さま。台本どおりです。次は、三歩あるいてください",
+    "kao": "N",
+    "file": "k-sasura-tobari-1-2.m4a",
+    "sec": 4.97
+   }
+  ]
+ },
+ {
+  "id": "sasura-tobari-2",
+  "kumi": [
+   "tobari",
+   "sasura"
+  ],
+  "gyou": [
+   {
+    "dare": "tobari",
+    "s": "姫さま、眼鏡がずれております。封印具が、外れかけです",
+    "kao": "N",
+    "file": "k-sasura-tobari-2-1.m4a",
+    "sec": 5.09
+   },
+   {
+    "dare": "sasura",
+    "s": "ふ、封印は、だいじょうぶ……です。……ありがとう",
+    "kao": "W",
+    "file": "k-sasura-tobari-2-2.m4a",
+    "sec": 4.95
+   }
+  ]
+ },
+ {
+  "id": "yama-ibuki-1",
+  "kumi": [
+   "yama",
+   "ibuki"
+  ],
+  "gyou": [
+   {
+    "dare": "yama",
+    "s": "よし、判決！　イブキの噛みぐせは、ゆるすのだ！",
+    "kao": "D",
+    "file": "k-yama-ibuki-1-1.m4a",
+    "sec": 4.94
+   },
+   {
+    "dare": "ibuki",
+    "s": "ゆるされても、直したいんだもん。……直したいのである",
+    "kao": "W",
+    "file": "k-yama-ibuki-1-2.m4a",
+    "sec": 4.33
+   }
+  ]
+ },
+ {
+  "id": "yama-ibuki-2",
+  "kumi": [
+   "yama",
+   "ibuki"
+  ],
+  "gyou": [
+   {
+    "dare": "yama",
+    "s": "イブキ、見上げると冠が落ちるのだ。ささえるのだ！",
+    "kao": "W",
+    "file": "k-yama-ibuki-2-1.m4a",
+    "sec": 5.37
+   },
+   {
+    "dare": "ibuki",
+    "s": "まかせるのである。ヤーマは、堂々と立っていたまえ",
+    "kao": "H",
+    "file": "k-yama-ibuki-2-2.m4a",
+    "sec": 4.54
+   }
+  ]
+ },
+ {
+  "id": "shion-makami-1",
+  "kumi": [
+   "makami",
+   "shion"
+  ],
+  "gyou": [
+   {
+    "dare": "makami",
+    "s": "紫苑、ここでも半歩うしろにいますからね",
+    "kao": "H",
+    "file": "k-shion-makami-1-1.m4a",
+    "sec": 3.69
+   },
+   {
+    "dare": "shion",
+    "s": "……ああ。……背中が、軽い",
+    "kao": "S",
+    "file": "k-shion-makami-1-2.m4a",
+    "sec": 2.74
+   }
+  ]
+ },
+ {
+  "id": "nemu-emma-1",
+  "kumi": [
+   "emma",
+   "nemu"
+  ],
+  "gyou": [
+   {
+    "dare": "emma",
+    "s": "ネム、いまの絵、エマのつのもちゃんと描いてくれた？",
+    "kao": "S",
+    "file": "k-nemu-emma-1-1.m4a",
+    "sec": 4.97
+   },
+   {
+    "dare": "nemu",
+    "s": "ん……かいた。つの、ちょっと、おおきめにした",
+    "kao": "Z",
+    "file": "k-nemu-emma-1-2.m4a",
+    "sec": 5.07
+   }
+  ]
+ },
+ {
+  "id": "izuna-oen-1",
+  "kumi": [
+   "oen",
+   "izuna"
+  ],
+  "gyou": [
+   {
+    "dare": "oen",
+    "s": "し、師匠！？　これは行商じゃなくて、修行です！",
+    "kao": "R",
+    "file": "k-izuna-oen-1-1.m4a",
+    "sec": 4.8
+   },
+   {
+    "dare": "izuna",
+    "s": "まあ。ずいぶん、繁盛していそうな修行ね",
+    "kao": "S",
+    "file": "k-izuna-oen-1-2.m4a",
+    "sec": 3.62
+   }
+  ]
+ },
+ {
+  "id": "magoichi-benten-1",
+  "kumi": [
+   "magoichi",
+   "benten"
+  ],
+  "gyou": [
+   {
+    "dare": "magoichi",
+    "s": "弁天、里の留守番、ご苦労さん。変わりはないかい",
+    "kao": "O",
+    "file": "k-magoichi-benten-1-1.m4a",
+    "sec": 4.64
+   },
+   {
+    "dare": "benten",
+    "s": "ええ、里は唄で賑わっておりんす。早う、土産話をおくんなんし",
+    "kao": "S",
+    "file": "k-magoichi-benten-1-2.m4a",
+    "sec": 5.29
+   }
+  ]
+ }
+]

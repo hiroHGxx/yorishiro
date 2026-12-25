@@ -1,0 +1,16 @@
+{
+  "name": "yorishiro",
+  "private": true,
+  "version": "2.0.0",
+  "description": "よりしろ — 月蝕綺譚の御霊を、カメラごしに机の上へ呼ぶ道具（二次創作）",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/check.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "puppeteer-core": "26.3.0",
+    "three": "0.188.0"
+  }
+}
