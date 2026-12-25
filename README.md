@@ -6,6 +6,9 @@
 
 **https://hirohgxx.github.io/yorishiro/**
 
+**第2版のためし**: https://hirohgxx.github.io/yorishiro/shin/
+（御霊を41人の「ちび3D」に替え、机に留まるようにし、歌と舞・声・動画を足した版です。いま iPhone で確かめています。この下の説明は、いまの版のものです）
+
 ---
 
 ## これは何をするか
