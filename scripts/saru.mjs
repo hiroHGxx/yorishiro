@@ -115,7 +115,7 @@ const MIHARI = tane => {
     const u = !$('utsushi').hidden;
     if (u !== !!N.utsusu) damena(u ? '写しの札だけが出ている' : '写しが、閉じたのに残っている');
     if (u && N.rokuA) damena('写しの裏で録っている');
-    if (N.rokuA !== $('shatta').classList.contains('roku')) damena('録っている印と、中身が違う');
+    if (N.rokuA !== $('douga').classList.contains('roku')) damena('録っている印と、中身が違う');
     // 撮ったものは、本人が閉じるまで替わらない
     if (
       mae &&
@@ -160,7 +160,6 @@ const OCHITSUKI = () => {
     fuda = !$('fumi').hidden || !$('utsushi').hidden;
   if (S.kaeru.size) o.push('還る途中の御霊が残る');
   if (N.te) o.push('指を離したのに、指の控えが残る');
-  if (N.osu) o.push('シャッターを押したままになっている');
   if (/支度をしています|迎えに行/.test(N.tsuge)) o.push('済んだのに「' + N.tsuge.slice(0, 20) + '」が残る');
   const iru = new Set([...S.hito, S.matsu].filter(Boolean).map(h => h.ne));
   const yurei = ba.hashiraGun.children.filter(c => !iru.has(c)).length;
@@ -315,6 +314,7 @@ async function saru(tane) {
     hiraku: 3,
     heyaE: 2.4,
     shatta: 0.6,
+    douga: 0.8,
     uToji: 1.6,
     bMitama: 1.6,
     bShigusa: 1.6,
@@ -384,22 +384,26 @@ async function saru(tane) {
       await yubi('touchEnd', []);
       return `二本指 ${d0.toFixed(0)}→${d1.toFixed(0)}`;
     },
-    async nagaoshi() {
-      const l = (await oseru()).find(b => b.na === 'shatta');
-      if (!l) return teta.osu();
-      const t = 120 + R() * R() * 4200;
-      await yubi('touchStart', [[l.x, l.y]]);
-      const naka = R();
-      if (naka < 0.12) {
-        await nemu(t / 2);
-        await teta.mochikae();
-        await nemu(t / 2);
-      } else if (naka < 0.24) {
-        await nemu(t / 2);
-        await teta.ura();
-      } else await nemu(t);
-      await yubi('touchEnd', []);
-      return `シャッターを ${t.toFixed(0)}ms${naka < 0.12 ? '（途中で持ち替え）' : naka < 0.24 ? '（途中で裏へ）' : ''}`;
+    // 録りはじめ、そのあいだにいくつかして、もう一度押して止める（ときどき止め忘れる）
+    async roku() {
+      const osu = async () => {
+        const l = (await oseru()).find(b => b.na === 'douga');
+        if (!l) return false;
+        await yubi('touchStart', [[l.x, l.y]]);
+        await nemu(20 + R() * 500);
+        await yubi('touchEnd', []);
+        return true;
+      };
+      if (!(await osu())) return teta.osu();
+      const t = 80 + R() * R() * 3600,
+        o = [];
+      for (let i = Math.floor(R() * 4); i > 0; i--) {
+        await nemu(t / 4);
+        o.push(await teta[erabu(['osu', 'osu', 'ba', 'nazoru', 'mochikae', 'ura'])]());
+      }
+      await nemu(t / 2);
+      const tomeru = R() < 0.85 && (await p.evaluate(() => __yori.naka().rokuA)) && (await osu());
+      return `動画を ${t.toFixed(0)}ms［${o.join('・')}］${tomeru ? '止めた' : ''}`;
     },
     async mochikae() {
       [w, h] = [h, w];
@@ -510,7 +514,7 @@ async function saru(tane) {
     ['ba', 11],
     ['nazoru', 7],
     ['futahon', 3],
-    ['nagaoshi', 7],
+    ['roku', 7],
     ['mochikae', 3],
     ['ura', 3],
     ['kireru', 1.2],
@@ -540,7 +544,17 @@ async function saru(tane) {
           S.hito.some(h => h.arawaT >= 0) && '現れる途中',
         ].filter(Boolean);
       });
-    } while (q.length && Date.now() - t0 < 40000);
+      // 録りっぱなしなら、人がするように「動画」をもう一度押す。釦が隠れていて押せなければ、60秒の上限で止まるのを待つ
+      if (q.includes('録画')) {
+        const l = (await oseru()).find(b => b.na === 'douga');
+        if (l) {
+          await yubi('touchStart', [[l.x, l.y]]);
+          await nemu(60);
+          await yubi('touchEnd', []);
+          await nemu(500);
+        }
+      }
+    } while (q.length && Date.now() - t0 < (q.includes('録画') ? 75000 : 40000));
     if (q.length) return ['いつまでも終わらない: ' + q.join('・')];
     await nemu(1300);
     ochi++;

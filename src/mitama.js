@@ -172,6 +172,109 @@ function kaoNarasu(gltf) {
   });
 }
 
+// 口が開いたまま作られている御霊（於兎・マミ・雛之丞・蛇ノ目・シャオラン）の口を、閉じられるようにする。
+// 口の中と唇は、肌とは別の部品。どちらも、上の縁に沿った、口角のすこし上がった一本の線へたたんで、それをもとの形にする。開いた形へ戻る分は MouthOpen に足す。
+// 名前では決めず、口の中の縦横の比で見分ける（開いている5人は 0.47 以上、閉じている36人は 0.29 以下）。公式の3Dが閉じた口に替われば、何もしない
+const KUCHI_AKI = 0.38, // これより縦に長ければ、開いている
+  KUCHI_SAGARI = 0.075, // 線のまん中が、口角より下がる分（口の幅に対して）
+  KUCHI_FUTOSA = 0.055, // 唇の線の太さ（同じく）
+  KUCHI_KIZAMI = 48;
+export function kuchiTojiru(gltf) {
+  const naka = [],
+    hoka = [];
+  gltf.scene.traverse(o => {
+    if (!o.isMesh || !o.morphTargetDictionary || !('MouthOpen' in o.morphTargetDictionary)) return;
+    const zai = [].concat(o.material)[0].name;
+    if (/^Mouth\b/.test(zai)) naka.push(o);
+    else if (/^Lips\b/.test(zai) || /canine/i.test(o.name + (o.parent ? o.parent.name : ''))) hoka.push(o);
+  });
+  if (naka.length !== 1 || !naka[0].geometry.index) return false;
+  const g = naka[0].geometry,
+    hako = new THREE.Box3().setFromBufferAttribute(g.attributes.position),
+    x0 = hako.min.x,
+    haba = hako.max.x - x0;
+  if ((hako.max.y - hako.min.y) / haba < KUCHI_AKI) return false;
+
+  // 部品を縦に切って、切り口の点を上から順に並べる。[高さ, 奥行き, 辺の端, もう一方の端, その間のどこか]
+  const kiru = (geo, x) => {
+    const p = geo.attributes.position,
+      ix = geo.index,
+      r = [];
+    for (let i = 0; i < ix.count; i++) {
+      const a = ix.getX(i),
+        b = ix.getX(i % 3 === 2 ? i - 2 : i + 1),
+        xa = p.getX(a),
+        xb = p.getX(b);
+      if ((xa - x) * (xb - x) > 0 || xa === xb) continue;
+      const t = (x - xa) / (xb - xa);
+      r.push([p.getY(a) + (p.getY(b) - p.getY(a)) * t, p.getZ(a) + (p.getZ(b) - p.getZ(a)) * t, a, b, t]);
+    }
+    return r.sort((a, b) => b[0] - a[0]);
+  };
+  const kizami = k => x0 + haba * clamp(k / KUCHI_KIZAMI, 0.004, 0.996),
+    kiri = Array.from({length: KUCHI_KIZAMI + 1}, (_, k) => kiru(g, kizami(k)));
+  if (kiri.some(r => !r.length)) return false;
+  const yL = kiri[0][0][0],
+    yR = kiri[KUCHI_KIZAMI][0][0],
+    // 刻みごとの、もとの上の縁（ue）・たたむ先の高さ（saki）・そこでの肌の奥行き（oku）
+    sen = kiri.map((r, k) => {
+      const u = k / KUCHI_KIZAMI,
+        saki = yL + (yR - yL) * u - haba * KUCHI_SAGARI * (1 - (2 * u - 1) ** 2);
+      let j = r.findIndex(q => q[0] <= saki);
+      if (j < 0) j = r.length - 1;
+      const a = r[Math.max(0, j - 1)],
+        b = r[j],
+        t = a[0] === b[0] ? 0 : clamp((a[0] - saki) / (a[0] - b[0]), 0, 1);
+      return {ue: r[0][0], saki, oku: a[1] + (b[1] - a[1]) * t, hen: r[0]};
+    }),
+    // 横の位置 x での値を、両どなりの刻みから
+    hiku = (x, f) => {
+      const u = clamp((x - x0) / haba, 0, 1) * KUCHI_KIZAMI,
+        k = Math.min(KUCHI_KIZAMI - 1, Math.floor(u)),
+        a = f(sen[k]);
+      return a + (f(sen[k + 1]) - a) * (u - k);
+    },
+    // ほかの表情での、縁の動き。たたんだ線は、縁といっしょに動かす
+    ugoki = {};
+  for (const [na, i] of Object.entries(naka[0].morphTargetDictionary)) {
+    const m = g.morphAttributes.position[i].clone();
+    ugoki[na] = ['getX', 'getY', 'getZ'].map(f => {
+      const r = new Map(sen.map(s => [s, m[f](s.hen[2]) + (m[f](s.hen[3]) - m[f](s.hen[2])) * s.hen[4]]));
+      return s => r.get(s);
+    });
+  }
+  for (const o of [naka[0], ...hoka]) {
+    const p = o.geometry.attributes.position,
+      m = o.geometry.morphAttributes.position,
+      d = o.morphTargetDictionary,
+      kuchibiru = /^Lips\b/.test([].concat(o.material)[0].name);
+    let futosa = 0.02; // たたんだあとに残す厚み（もとの何倍か）
+    if (kuchibiru && o.geometry.index) {
+      const r = kiru(o.geometry, x0 + haba / 2);
+      if (r.length) futosa = Math.min(1, (haba * KUCHI_FUTOSA) / Math.max(1e-6, r[0][0] - r[r.length - 1][0]));
+    }
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i),
+        y = p.getY(i),
+        z = p.getZ(i),
+        // 唇は、線の上下に同じ太さで。口の中と牙は、唇のうしろへ隠す
+        ny = hiku(x, s => s.saki) + (y - hiku(x, s => s.ue)) * futosa,
+        nz = hiku(x, s => s.oku) + (kuchibiru ? haba * 0.012 : 0) + (z - hiku(x, s => s.hen[1])) * futosa;
+      for (const na in d) {
+        const q = m[d[na]];
+        if (na.startsWith('MouthOpen') || !q || !ugoki[na]) continue; // MouthOpen_SurfaceMid（途中のふくらみ）は、開くときのものなので、そのまま
+        const e = ugoki[na].map(f => hiku(x, f));
+        q.setXYZ(i, e[0] + (q.getX(i) - e[0]) * futosa, e[1] + (q.getY(i) - e[1]) * futosa, e[2] + (q.getZ(i) - e[2]) * futosa);
+      }
+      const q = m[d.MouthOpen];
+      q.setXYZ(i, q.getX(i), q.getY(i) + y - ny, q.getZ(i) + z - nz);
+      p.setY(i, ny);
+      p.setZ(i, nz);
+    }
+  }
+  return true;
+}
+
 const loader = new GLTFLoader(),
   KAGE_RT = new THREE.WebGLRenderTarget(4, 4);
 
@@ -230,6 +333,7 @@ export async function yomu(f, {susumi, signal} = {}) {
   }
   ato(`迎えた ${f} ${mb(buf.byteLength)} ${((performance.now() - t0) / 1000).toFixed(1)}秒`);
   const g = await loader.parseAsync(buf, '');
+  kuchiTojiru(g); // 表情の部品を軽くする前に
   karuku(g);
   kaoNarasu(g);
   susumi && susumi(1);
@@ -266,6 +370,8 @@ export class Mitama {
       }
     });
     this.kao = new Kao(this.karada);
+    this.teMuki = this._teMuki();
+    this.furanai = this._furanai();
     // 立ち姿の骨の向きを控える（歩幅を広げるときの基準）
     this.rest = {};
     for (const n of ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg']) if (this.H[n]) this.rest[n] = this.H[n].quaternion.clone();
@@ -330,6 +436,61 @@ export class Mitama {
     this.ne.updateMatrixWorld(true);
   }
 
+  // 手の絵が、骨の指すほうを向いていない御霊（トバリ・ヤーマ・カルマ）の、絵のほうの手の向き（手の骨から見た向き）。
+  // 腕の決め姿と舞の振は、これがあれば中指の骨の代わりに使う。二つともに当てはまるときだけ採る:
+  //   腕の骨のつなぎ方が、ほかの御霊とちがう（ひじの骨が、上腕の軸の先に無い。3人は外れが 0.9 以上、ほかは 0.02 まで）
+  //   骨と絵の向きが、大きくちがう（3人は 141〜158度、ほかは 45度まで。宇迦だけは、手の骨が手首に無いので 103度と出るが、絵は正しい）
+  _teMuki() {
+    const r = {},
+      T = new THREE.Matrix4();
+    for (const n of ['RightHand', 'LeftHand']) {
+      const te = this.H[n],
+        yubi = this.H[n + 'Middle1'];
+      if (!te || !yubi) continue;
+      const hiji = this.H[n.replace('Hand', 'ForeArm')].position;
+      if (Math.hypot(hiji.x, hiji.z) < 0.5 * hiji.length()) continue;
+      const ko = new Set();
+      te.traverse(b => ko.add(b));
+      let kazu = 99,
+        muki = null;
+      for (const o of this.mesh) {
+        const t = o.isSkinnedMesh ? o.skeleton.bones.indexOf(te) : -1;
+        if (t < 0 || !/skin|porcelain/i.test([].concat(o.material)[0].name)) continue;
+        const {position: p, skinIndex: si, skinWeight: sw} = o.geometry.attributes,
+          uchi = o.skeleton.bones.map(b => ko.has(b)),
+          c = new V3();
+        let k = 0;
+        T.multiplyMatrices(o.skeleton.boneInverses[t], o.bindMatrix);
+        for (let i = 0; i < p.count; i++) {
+          let w = 0;
+          for (let j = 0; j < 4; j++) if (uchi[si.getComponent(i, j)]) w += sw.getComponent(i, j);
+          if (w < 0.9) continue;
+          c.add(_a.fromBufferAttribute(p, i).applyMatrix4(T));
+          k++;
+        }
+        if (k > kazu) {
+          kazu = k;
+          muki = c.normalize();
+        }
+      }
+      if (muki && muki.angleTo(yubi.position) > 1.2) r[n] = muki;
+    }
+    return r;
+  }
+
+  // 公式の「手をふる」が、ほとんど腕を上げない御霊（トバリ・ヤーマ・カルマ）。ほかの御霊は、どちらかの上腕が 39度より大きく動く
+  _furanai() {
+    const c = this._clip(SHIGUSA_BY.te.clip);
+    let saidai = -1;
+    for (const t of c ? c.tracks : []) {
+      if (!/(Right|Left)Arm\.quaternion$/.test(t.name)) continue;
+      const a = new Q4().fromArray(t.values, 0),
+        b = new Q4();
+      for (let i = 0; i < t.values.length; i += 4) saidai = Math.max(saidai, a.angleTo(b.fromArray(t.values, i)));
+    }
+    return saidai >= 0 && saidai < 0.5 && !!(this.H.LeftArm && this.H.LeftForeArm && this.H.LeftHand);
+  }
+
   // ── 寸法 ──
   setTake(take, tochuu) {
     if (!tochuu) this.takeTo = 0; // 外から決めたら、前に頼まれた伸び縮みは終わり
@@ -371,6 +532,10 @@ export class Mitama {
       a.timeScale = speed;
       return a;
     }
+    // mixer は、はじめて使う動きを始めるとき、いまの骨を「もとの姿勢」として覚え、動きが終わるとそこへ戻す。
+    // こちらを見る・決め姿で足した向きのまま渡すと、上を向いた首がもとの姿勢になって残る。足す前へ戻してから渡す
+    const ima = this.hikae.map(h => h[0].quaternion.clone());
+    this._modosu();
     a.reset();
     a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
     a.clampWhenFinished = true;
@@ -384,13 +549,13 @@ export class Mitama {
       a.crossFadeFrom(this.act, fade, false);
     } else {
       if (this.act) {
-        this._modosu();
         this.act.stop();
         this._hikaeru();
       }
       a.setEffectiveWeight(1);
     }
     a.play();
+    this.hikae.forEach((h, i) => h[0].quaternion.copy(ima[i])); // つぎのコマまでの見た目は、変えない
     this.act = a;
     this.once = !loop;
     return a;
@@ -439,7 +604,7 @@ export class Mitama {
     this.shigusaId = id;
     this.meTo = d.me;
     this.kaisu = kaisu;
-    const clip = d.clip && !(this.hito.suberu && d.mai) ? this._clip(d.clip) : null;
+    const clip = d.clip && !(this.hito.suberu && d.mai) && !(d.naraba && this.furanai) ? this._clip(d.clip) : null;
     if (clip) {
       this.sugataTo = 0;
       this._play(clip, {fade, loop: !!d.loop, speed});
@@ -450,13 +615,13 @@ export class Mitama {
     this._play(idle, {fade});
     this.act.timeScale = 1;
     if (d.sugata) {
-      this.sugata = d.sugata;
+      this.sugata = this._kime(d);
       this.sugataTo = 1;
       this.furi = 0;
       return true;
     }
     if (d.naraba === 'furu') {
-      this.sugata = 'kyoshu';
+      this.sugata = this.furanai ? 'hidariage' : 'kyoshu'; // 右手に笏や鎖を持つ御霊がいるので、左手でふる（公式の動きも左手）
       this.sugataTo = 1;
       this.furi = 3;
       this.nokori = 2.6;
@@ -493,11 +658,15 @@ export class Mitama {
     }
   }
   // 舞いながら、姿や小さな動きを重ねる
+  // 決め姿の名。右手に鉄球を持つ御霊の「ほおに手」は、左手だけ（歌の締めの決め姿も、ここを通る）
+  _kime(d) {
+    return d.sugata === 'hoho' && this.hito.omori ? 'hidarihoho' : d.sugata;
+  }
   kasaneru(id) {
     const d = SHIGUSA_BY[id];
     if (d.sugata) {
       if (this.hito.suberu || !this.H.RightArm) return;
-      this.sugata = d.sugata;
+      this.sugata = this._kime(d);
       this.sugataTo = 1;
     } else {
       this.waza = d.waza;
@@ -877,7 +1046,7 @@ export class Mitama {
     const q = this._bq || (this._bq = new Q4());
     q.copy(_pq);
     const f = FURI[this.sugata],
-      S = f ? f(this.haku(), this.hito.fude, this) : SUGATA[this.sugata];
+      S = f ? f(this.haku(), this.hito.fude || this.hito.omori, this) : SUGATA[this.sugata];
     // 腕の、いまの向き（骨の名 → {c: 子の骨, d: 向き, w: 効かせる度合い, s: 拍についていく先, mae: 形が替わる前}）。決め姿も振も、いまの向きから回っていく
     const U = this.ude || (this.ude = {}),
       hajime = !Object.keys(U).length; // 立ち姿から（効かせる度合いは sugataW が受け持つ）
@@ -920,8 +1089,8 @@ export class Mitama {
     }
     for (const b in U) {
       const {c, d, w} = U[b],
-        cb = this.H[c] || this.H[c.replace('Middle1', 'Index1')],
-        dd = this.furi && b === 'RightForeArm' ? [d[0] + Math.sin(this.t * 9.5) * 0.42, d[1], d[2]] : d;
+        cb = this.teMuki[b] || this.H[c] || this.H[c.replace('Middle1', 'Index1')],
+        dd = this.furi && (b === 'RightForeArm' || b === 'LeftForeArm') ? [d[0] + Math.sin(this.t * 9.5) * 0.42, d[1], d[2]] : d;
       mukeru(this.H[b], cb, dd, this.sugataW * w, q);
     }
   }

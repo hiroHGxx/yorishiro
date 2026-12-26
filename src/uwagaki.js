@@ -560,7 +560,8 @@ export class Uwagaki {
     }
   }
 
-  // 動画に添える印。録っているあいだだけ、右下に置く（写真の名入れと同じ札）。namae が空なら消す
+  // 動画に添える印。録っているあいだだけ、左下に置く（写真の名入れと同じ札）。
+  // 右下には、録りながら使う「しぐさ・歌」の釦がある。左下の「御霊」「写真」は、録っているあいだは隠れている。namae が空なら消す
   shirushi(namae) {
     if (!namae) {
       if (this.shiruI) this.shiruI.m.visible = false;
@@ -577,7 +578,7 @@ export class Uwagaki {
       };
     i.na = namae;
     kaku();
-    i.oku(this.w - 13 - s.W / 2, 13 + s.H / 2);
+    i.oku(13 + s.W / 2, 13 + s.H / 2);
     i.m.material.uniforms.a.value = 1;
     i.m.visible = true;
     const mada = fudaMoji(namae);

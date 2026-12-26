@@ -972,7 +972,7 @@ function modoru() {
 // [覚え書きの鍵, 机で, 背景の中で]
 const TEBIKI = [
   ['fureta', '触れてみてください。|こたえてくれます'],
-  ['utsushita', 'まるいボタンを押すと写真、|長く押しているあいだは動画です'],
+  ['utsushita', '「写真」で一枚。|「動画」は、押すと録りはじめ、|もう一度押すと止まります'],
   ['aruita', '画面の中の机に触れると、|そこまで歩きます', '足もとの床に触れると、|そこまで歩きます'],
   ['tsumanda', '体をつまむと動かせます。|二本指で大きさと向き', '体をつまむと動かせます。|二本指で寄れます'],
 ];
@@ -993,7 +993,7 @@ const oboeta = k => {
 // （歌ごと録ることにしていると、始まったとたんに、まだ残していない写真や動画を押しのけてしまう）
 function utaMachiMiru() {
   const m = S.hito.find(m => m.utaMachi && !m.deta && !m.saraba);
-  if (!m || S.dan !== 'iru' || utau.machi || rokuA || rokuga.shiageA || SHA.osu || !$('utsushi').hidden || !$('fumi').hidden) return;
+  if (!m || S.dan !== 'iru' || utau.machi || rokuA || rokuga.shiageA || !$('utsushi').hidden || !$('fumi').hidden) return;
   if (ba.ochita || (S.tokoro === 'kamera' && !kamera.aita)) return;
   const u = m.utaMachi;
   for (const h of S.hito) h.utaMachi = null;
@@ -1438,11 +1438,11 @@ function heyaMeate() {
   heya.ashiYTo = clamp(1 - 150 / ba.h, 0.7, 0.84);
   heya.itaMe = null;
   heya.kagiri = 9;
-  const B = S.tokoro === 'heya' ? ba.uwa.haba : 0;
+  const B = S.tokoro === 'heya' && !rokuA ? ba.uwa.haba : 0; // 録っているあいだは、板をひらいても画角を動かさない
   let hiki = 1,
     x = 0.5,
     moto = 0.5;
-  if (itaUe) {
+  if (itaUe && !rokuA) {
     // 板が下に出る画面では、板の上に立たせる。背の丈と吹き出しが入りきらないときは、顔のほうを残して、足もとを板のうしろへ。
     // 指で寄せたままなら、顔が収まる所まで寄りを戻し（板を閉じれば、元の寄りに戻る）、それでも足りない小さな画面では、すこし引いて見せる
     const kuu = ba.uwa.ueS + 78, // 吹き出しの分を残す
@@ -1480,6 +1480,7 @@ const itaKao = () =>
     '／',
     ...[...mukaeNaka].map(([k, x]) => k + (x.fuyasu ? '＋' : '')),
     eranda && S.waku?.key,
+    rokuA && '録', // 録っているあいだは、使える札が替わる
   ].join(' ');
 function itaMiru() {
   const s = !$('itaS').hidden;
@@ -1524,6 +1525,9 @@ function danKaku() {
   itaHakaru();
 }
 function danKaku2() {
+  // 録っているあいだに使えるのは、しぐさと顔だけ。歌・背景・置き直し・端末のARは、録っているものを壊す
+  const yasumi = id => rokuA && !['te', 'kao'].includes(id);
+  if (yasumi(danIma)) danIma = 'te';
   $('danS').replaceChildren(
     ...DAN.map(([id, na]) =>
       el(
@@ -1531,6 +1535,7 @@ function danKaku2() {
         {
           role: 'tab',
           'aria-selected': id === danIma,
+          disabled: yasumi(id),
           on: {
             click: () => {
               danIma = id;
@@ -2260,8 +2265,9 @@ async function isshoni(w) {
 // ── 撮る ──
 let utsusu = null,
   rokuA = false,
-  rokuTsuzuku = false, // 指を離しても録りつづける（歌のあいだ）
-  rokuMade = 30; // 何秒で切り上げるか
+  rokuTsuzuku = false, // 歌といっしょに録っている（歌が終わるまで）
+  rokuMade = 60; // 何秒で切り上げるか
+const ROKU_KAGIRI = 60; // 歌のないときの上限
 const NAIRE = () => OBOE.get('naire', true);
 // 御霊が写っている上と下（画面の px）。吹き出しが出ていれば、それも入れる
 function utsuruHani() {
@@ -2403,9 +2409,9 @@ function utsushiToji() {
   $('uE').replaceChildren();
   $('utsushi').hidden = true;
   kabuseru();
+  $(utsusu && !utsusu.s ? 'douga' : 'shatta').focus({preventScroll: true}); // 押した釦へ戻す
   if (utsusu && utsusu.s) shashinSute(utsusu.s);
   utsusu = null;
-  $('shatta').focus({preventScroll: true});
   setTimeout(tebiki, 1400); // 見ているあいだに出しそびれた手引き
 }
 
@@ -2415,7 +2421,20 @@ function madoMiru(na) {
   sotoHe(`この窓では、${na}を残せません。`, true);
   return false;
 }
-// 録りはじめる。uta を渡すと（秒）、指を離しても歌の終わりまで録りつづける
+// 録っているあいだの釦。「動画」は止める釦になり、「写真」と「御霊」は隠れる（そこに名入れの印が入る）。「しぐさ・歌」は、しぐさと顔だけ使える（danKaku2）。
+// 歌といっしょに録っているあいだは、しぐさを替えると歌ごと終わるので、これも休む
+function rokuKazari() {
+  const naka = rokuA || rokuga.shiageA,
+    b = $('douga');
+  b.classList.toggle('roku', rokuA);
+  b.setAttribute('aria-label', rokuA ? '録るのを止める' : '動画を録る');
+  b.disabled = !rokuA && naka;
+  $('shatta').disabled = $('bMitama').disabled = naka;
+  $('bShigusa').disabled = naka && (rokuTsuzuku || !rokuA);
+  $('ne').classList.toggle('roku', naka);
+  if (!rokuA) $('dougaJ').textContent = '動画';
+}
+// 録りはじめる。uta を渡すと（秒）、歌の終わりまで録りつづける
 function rokuHajime({uta = 0} = {}) {
   if (rokuA || rokuga.shiageA || !S.hito.length || (!uta && rokuMachi()) || !$('utsushi').hidden || document.hidden || !utsuseru()) return false;
   if (!Rokuga.kata) {
@@ -2439,11 +2458,10 @@ function rokuHajime({uta = 0} = {}) {
   }
   rokuA = true;
   rokuTsuzuku = !!uta || mai.mai;
-  rokuMade = uta || (mai.mai && oto.uta ? Math.max(30, oto.uta.sec - oto.utaByou + 2) : 30);
+  rokuMade = uta || (mai.mai && oto.uta ? Math.max(30, oto.uta.sec - oto.utaByou + 2) : ROKU_KAGIRI);
   if (NAIRE()) ba.uwa.shirushi(S.hito.map(h => h.hito.na));
-  $('shatta').classList.add('roku');
-  $('shatta').setAttribute('aria-label', '録るのを止める');
-  $('ne').classList.add('roku');
+  rokuKazari();
+  $('rokuB').textContent = '録っています。もう一度押すと止まります'; // 何秒かは、釦の下に出る
   $('rokuB').hidden = false;
   $('yomiage').textContent = '録りはじめました';
   oboeta('utsushita');
@@ -2455,16 +2473,17 @@ async function rokuToji(sute) {
   rokuA = false;
   const byou = rokuga.byou,
     uta = rokuTsuzuku;
-  $('shatta').classList.remove('roku');
-  $('shatta').setAttribute('aria-label', SHATTA_NA);
+  itaTojiru(); // 仕上げのあいだに、歌・背景・置き直しを押させない
   $('rokuB').textContent = '仕上げています…';
   $('yomiage').textContent = '録るのを止めました';
   let f = null;
   try {
-    f = await rokuga.owari();
+    const p = rokuga.owari();
+    rokuKazari();
+    f = await p;
   } catch (e) {}
   rokuTsuzuku = false;
-  $('ne').classList.remove('roku');
+  rokuKazari();
   $('rokuB').hidden = true;
   ba.uwa.shirushi(null);
   oto.rokuYame();
@@ -2474,7 +2493,7 @@ async function rokuToji(sute) {
   oto.narasu('rokuB');
   if (S.tokoro === 'kaimaku' && byou < 0.7) return;
   if (byou < 0.7) {
-    tsuge('短すぎたようです。|押しているあいだ録れます', 3, 2);
+    tsuge('短すぎたようです。|もう一度「動画」を押すまで録れます', 3, 2);
     return;
   }
   if (!f || f.size < 2000) {
@@ -2501,46 +2520,18 @@ async function rokuToji(sute) {
   utsushiHiraku();
   v.play().catch(() => {});
 }
-// シャッター。短く押せば写真、長く押しているあいだは動画。一押しの意味は、押しはじめたときの様子で決めて、途中で替えない
-// （押しているあいだに歌ごと録りはじめることも、録れずに終わることもある。離したときの様子で決めると、録っているものを止めたり、頼んでいない写真を撮ったりする）
-const SHA = {t: 0, osu: false, imi: ''}, // imi: mijikai=まだ短い | naga=長押しで録っている | tomeru=録っているのを止める | nai=この一押しでは何もしない
-  SHATTA_NA = $('shatta').getAttribute('aria-label');
-{
-  const b = $('shatta');
-  b.addEventListener('pointerdown', e => {
-    if (e.button) return;
-    oto.okosu();
-    clearTimeout(SHA.t);
-    SHA.osu = true;
-    try {
-      b.setPointerCapture(e.pointerId);
-    } catch (_) {}
-    SHA.imi = rokuA ? 'tomeru' : rokuMachi() ? 'nai' : 'mijikai'; // tomeru: 指を離しても録りつづけている途中。離したところで仕上げる
-    if (SHA.imi === 'mijikai')
-      SHA.t = setTimeout(() => {
-        SHA.imi = rokuHajime() ? 'naga' : 'nai';
-      }, 380);
-  });
-  const h = e => {
-    if (!SHA.osu) return;
-    SHA.osu = false;
-    clearTimeout(SHA.t);
-    if (SHA.imi === 'naga') rokuTsuzuku || rokuToji();
-    else if (e.type !== 'pointerup') return;
-    else if (SHA.imi === 'tomeru') rokuToji();
-    else if (SHA.imi === 'mijikai') toru();
-  };
-  b.addEventListener('pointerup', h);
-  b.addEventListener('pointercancel', h);
-  b.addEventListener('click', e => {
-    if (e.detail === 0) rokuA ? rokuToji() : toru();
-  });
-}
-// 裏へ回ると、指を離した知らせが来ないことがある。押しかけの一押しは、なかったことにする
-function shattaYame() {
-  clearTimeout(SHA.t);
-  SHA.osu = false;
-}
+$('shatta').addEventListener('click', toru);
+// 録るのか止めるのかは、押しはじめたときの様子で決める（読み上げなどで、押しはじめの知らせが来ないときは、いまの様子で。歌ごと録る支度のあいだから押していた指を、始まってから離しても、止めない）
+let dougaOsu = null;
+$('douga').addEventListener('pointerdown', () => (dougaOsu = rokuA));
+$('douga').addEventListener('click', e => {
+  const mae = dougaOsu;
+  dougaOsu = null;
+  if (e.detail && mae !== null && mae !== rokuA) return;
+  oto.okosu();
+  if (rokuA) rokuToji();
+  else rokuHajime();
+});
 $('naireB').addEventListener('change', e => {
   OBOE.set('naire', e.target.checked);
   yakinaoshi();
@@ -2815,7 +2806,7 @@ function chou() {
       '縁のあるふたりを並べると、|話しはじめます',
       '画面の中の机に触れると、|そこまで歩きます',
       '体をつまむと動かせます。|二本指で大きさと向き',
-      'まるいボタンで写真。|長く押しているあいだは動画',
+      '「写真」で一枚。「動画」は|押すと録りはじめ、|もう一度で止まります（60秒まで）',
       '「しぐさ・歌」の「歌と舞」で、|歌って舞います。|はじめから終わりまで、|動画にも録れます',
     ]),
     el('div', {style: 'margin-top:14px'}, o),
@@ -3034,7 +3025,7 @@ document.addEventListener(
     if (!b) return;
     oto.okosu();
     const s = b.dataset ? b.dataset.oto : '';
-    if (s !== '-' && b.id !== 'shatta') oto.narasu(s || 'osu');
+    if (s !== '-' && !['shatta', 'douga'].includes(b.id)) oto.narasu(s || 'osu');
   },
   true
 );
@@ -3048,7 +3039,7 @@ $('bShigusa').addEventListener('click', () => itaHiraku('itaS'));
 $('bMitama').addEventListener('click', () => itaHiraku('itaM'));
 $('erabuB').addEventListener('click', () => itaHiraku('itaM'));
 for (const b of document.querySelectorAll('[data-toji]')) b.addEventListener('click', itaTojiru);
-// 札や写しは、指を離した瞬間にもひらくし（シャッター・画面に触れたとき）、長く押している途中にもひらく（録画の上限・カメラを切られたとき）。
+// 札や写しは、指を離した瞬間にもひらくし（画面に触れたとき）、指を置いている途中にもひらく（録画の上限・カメラを切られたとき）。
 // 出る前から押していた指の「クリック」を、出たばかりの自分が受けると、札の外なら閉じ、釦の上なら押されてしまう（撮ったものを捨てる・カメラをひらく）。
 // その上で押しはじめた一押しだけを受け取る。何秒たったかでは決めない。鍵盤や読み上げの一押し（detail が 0）は通す
 function hiraita(n) {
@@ -3096,7 +3087,6 @@ document.addEventListener('visibilitychange', () => {
   ato(document.hidden ? '裏へ回った' : '表へ戻った');
   if (document.hidden) {
     yubiYame();
-    shattaYame();
     utaMachiYame();
     if (rokuA) rokuToji();
     if (mai.mai || utau.machi) utaOwari(false); // まだ支度の途中の歌も、やめる（裏で始まったり、戻ってから「届かなかった」と告げたりしない）
@@ -3398,7 +3388,8 @@ function koma(t) {
   if (rokuA) {
     const b = rokuga.byou;
     $('rokuM').setAttribute('stroke-dasharray', `${Math.min(100, (b / rokuMade) * 100)} 100`);
-    $('rokuB').textContent = `録っています　${b.toFixed(1)} 秒${rokuTsuzuku ? '　もう一度押すと止まります' : ''}`;
+    const j = `${Math.floor(b / 60)}:${String(Math.floor(b % 60)).padStart(2, '0')}`;
+    if ($('dougaJ').textContent !== j) $('dougaJ').textContent = j;
     // 歌ごと録っているときは、歌が終わったところで仕上げる（oto.utaOwari）。電話などで音だけが少し止まっても、歌の途中で切らない
     if (b >= rokuMade + (rokuTsuzuku && oto.uta ? 15 : 0) || rokuga.tomatta) rokuToji();
   }
@@ -3604,6 +3595,7 @@ window.__yori = {
   HEYA_BY,
   OBOE,
   tsuge,
+  rokuga,
   // でたらめに触る検査（scripts/saru.mjs）が、中の様子を見る口
   naka: () => ({
     utsusu,
@@ -3614,7 +3606,6 @@ window.__yori = {
     kotozuke: kotozuke.size,
     uta: !!utau.machi,
     te: !!te,
-    osu: SHA.osu,
     tsuge: tsugeIma,
   }),
 };

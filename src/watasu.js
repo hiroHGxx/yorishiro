@@ -43,7 +43,7 @@ function kamaeru(m, clip) {
     mx.setTime(toki[i]);
     ude.forEach((b, k) => mae[k].copy(b.quaternion));
     m.ne.updateMatrixWorld(true);
-    for (const [b, c, d] of S) mukeru(m.H[b], m.H[c] || m.H[c.replace('Middle1', 'Index1')], d, 1, q);
+    for (const [b, c, d] of S) mukeru(m.H[b], m.teMuki[b] || m.H[c] || m.H[c.replace('Middle1', 'Index1')], d, 1, q);
     ude.forEach((b, k) => b.quaternion.toArray(kaita[k], i * 4));
   }
   mx.stopAllAction();

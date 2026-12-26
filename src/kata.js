@@ -14,13 +14,16 @@ const _p = new Vector3(),
   _pq = new Quaternion(),
   _i = new Quaternion();
 
-// 骨 b を、子 c の向きが dir（体の座標。+X=本人の左, +Y=上, +Z=正面）になるよう w だけ寄せる
+// 骨 b を、子 c の向きが dir（体の座標。+X=本人の左, +Y=上, +Z=正面）になるよう w だけ寄せる。c は子の骨か、骨 b から見た向き（Vector3）
 export function mukeru(b, c, dir, w, bodyQ) {
   if (!b || !c || w <= 0) return;
   b.updateWorldMatrix(true, false);
-  c.updateWorldMatrix(false, false);
-  _p.setFromMatrixPosition(b.matrixWorld);
-  _c.setFromMatrixPosition(c.matrixWorld).sub(_p).normalize();
+  if (c.isVector3) _c.copy(c).applyQuaternion(b.getWorldQuaternion(_w));
+  else {
+    c.updateWorldMatrix(false, false);
+    _p.setFromMatrixPosition(b.matrixWorld);
+    _c.setFromMatrixPosition(c.matrixWorld).sub(_p).normalize();
+  }
   _d.set(dir[0], dir[1], dir[2]).normalize().applyQuaternion(bodyQ);
   _q.setFromUnitVectors(_c, _d);
   _i.identity().slerp(_q, w);
@@ -92,9 +95,11 @@ const ude = (s, a, b, c) => {
 };
 export const SUGATA = {
   kyoshu: ude(R, [0.74, 0.1, 0.4], [0.34, 0.92, 0.3], [0.06, 1, 0.12]),
+  hidariage: ude(L, [0.74, 0.1, 0.4], [0.34, 0.92, 0.3], [0.06, 1, 0.12]),
   banzai: [...ude(R, [0.86, 0.38, 0.22], [0.42, 0.92, 0.2], [0.2, 1, 0.1]), ...ude(L, [0.86, 0.38, 0.22], [0.42, 0.92, 0.2], [0.2, 1, 0.1])],
   hiroge: [...ude(R, [0.8, -0.5, 0.34], [0.72, 0.3, 0.62], [0.8, 0.36, 0.46]), ...ude(L, [0.8, -0.5, 0.34], [0.72, 0.3, 0.62], [0.8, 0.36, 0.46])],
   hoho: [...ude(R, [0.6, -0.3, 0.72], [-0.1, 0.9, 0.42], [-0.32, 0.92, 0.1]), ...ude(L, [0.6, -0.3, 0.72], [-0.1, 0.9, 0.42], [-0.32, 0.92, 0.1])],
+  hidarihoho: ude(L, [0.6, -0.3, 0.72], [-0.1, 0.9, 0.42], [-0.32, 0.92, 0.1]), // 右手に鉄球を持つ御霊（カルマ。名簿の omori）は、左手だけ。両手だと、球が顔を隠す
   koshi: [
     ...ude(R, [0.8, -0.6, -0.12], [-0.5, -0.72, 0.42], [-0.7, -0.5, 0.4]),
     ...ude(L, [0.8, -0.6, -0.12], [-0.5, -0.72, 0.42], [-0.7, -0.5, 0.4]),
@@ -158,7 +163,7 @@ export const FURI = {
       };
     return ryoude(t(-1), t(1));
   },
-  // 手拍子（二拍めと四拍め）。大きな筆を握る御霊は、筆を外に掲げたまま、空いた手だけで拍を取る
+  // 手拍子（二拍めと四拍め）。大きな筆や鉄球を持つ御霊は、それを外に掲げたまま、空いた手だけで拍を取る
   byoushi: (b, fude, m) => {
     const o = Math.min(1, Math.max(0, (Math.pow(Math.abs(cos((PI * b) / 2)), 0.7) - 0.26) / 0.74)), // 合わせた形で、ほんの少し止まる（腕は遅れてついてくるので、止まらないと届ききらない）
       [r, l] = awase(m).map((t, i) => t.map((v, j) => maze(v, HIRAKI[j], fude ? (i ? 0.3 + o * 0.7 : 1) : o)));
@@ -176,7 +181,7 @@ export const FURI = {
       KOSHI.map((v, i) => maze(T[i], v, w))
     );
   },
-  // 胸の前から、ひらく（二拍で開き、二拍で戻す）。大きな筆を握る御霊は、半ばまでしか閉じない（筆と袖が、顔を隠すので）
+  // 胸の前から、ひらく（二拍で開き、二拍で戻す）。大きな筆や鉄球を持つ御霊は、半ばまでしか閉じない（顔を隠すので）
   hiraki: (b, fude) => {
     const u = 0.5 - 0.5 * cos((PI * b) / 2),
       o = fude ? 0.5 + u / 2 : u,
