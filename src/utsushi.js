@@ -152,7 +152,8 @@ export function kyouyuDekiru(f) {
   }
 }
 // bun を渡すと、その言葉を添えて人に見せる（言葉と一緒には渡せない端末では、写しだけを渡す）
-export async function nokosu(f, bun) {
+// otosenai: ひと押しの保存が効かない窓（アプリの中の窓）。共有を断られたら、残せたことにせず 'dame' を返す
+export async function nokosu(f, bun, otosenai) {
   ato(`残す ${f.type} ${mb(f.size)}`);
   if (kyouyuDekiru(f)) {
     const d = {files: [f]};
@@ -165,6 +166,7 @@ export async function nokosu(f, bun) {
       if (e.name === 'AbortError') return 'yameta';
     }
   }
+  if (otosenai) return 'dame';
   const a = document.createElement('a'),
     u = URL.createObjectURL(f);
   a.href = u;

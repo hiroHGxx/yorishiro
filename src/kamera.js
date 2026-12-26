@@ -12,6 +12,17 @@ const KAKU = 66; // 背面カメラの長辺の画角（度）。機種の差は
 const TAKASA = 0.4; // 机からカメラまでの高さの仮置き（m）
 const DEG = Math.PI / 180;
 const machi = ms => new Promise(r => setTimeout(r, ms));
+// 裏へ回ったら（ura）・表へ戻ったら、果たされる約束。もうそうなっていれば、すぐ果たされる
+const kawaru = ura =>
+  new Promise(ok => {
+    const f = () => {
+      if (document.hidden !== ura) return;
+      document.removeEventListener('visibilitychange', f);
+      ok(ura ? 'ura' : 'omote');
+    };
+    document.addEventListener('visibilitychange', f);
+    f();
+  });
 
 const _e = new THREE.Euler(),
   _qz = new THREE.Quaternion(),
@@ -60,7 +71,7 @@ export class Kamera {
     // 頁に差しておく（見えない大きさ）。iPhone は、頁に無い・見えない映像のコマを止めることがある
     v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1';
     this.aita = false; // 映像が来ている
-    this.katamuku = false; // 傾きが取れている
+    this.katamuku = false; // 傾きが、ひらいてから一度でも届いたか
     this.jotai = 'yameta'; // yameta | hajime | otte | ayau | mishinau
     this.shirabe = {ms: 0, koma: 0};
     this.pos = new THREE.Vector3(0, TAKASA, 0);
@@ -74,6 +85,17 @@ export class Kamera {
     this.takasa = TAKASA; // 礎を組むときの高さ。追えているあいだは、いまの高さを控える
     this.akari = {l: 0.6, rgb: new THREE.Color(1, 1, 1)};
     this._sensor = this._sensor.bind(this);
+    // 傾きは、ひらく前から受けて、最後のひとつを控えておく。Android の Chrome は 0.1度より小さい動きを知らせてこないので、
+    // 台に置いたままひらくと、ひらいたあとには一度も届かない（そのときは、最後に届いた向きのまま）
+    this.saigo = null;
+    addEventListener('deviceorientation', e => {
+      if (e.beta !== null && e.gamma !== null) this.saigo = e;
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.saigo = null; // 裏にいるあいだに、持ち方は変わる
+    });
+    this.naiTan = false; // 傾きを読めない端末だとわかっているか（一度でも届いたら取り消す）
+    this.naiMae = null; // 前に描いたとき、画面に留めていたか
     const g = new THREE.PlaneGeometry(2, 2);
     this.ko = {scene: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)};
     this.koZai = new THREE.ShaderMaterial({
@@ -106,7 +128,7 @@ export class Kamera {
     }
   }
 
-  // カメラを開く。返す riyuu: ok | kyohi（許されていない） | tsukaichu（ほかで使用中） | nai（カメラが無い） | machi（返事が無い）
+  // カメラを開く。返す riyuu: ok | yame（待つあいだにやめた） | kyohi（許されていない） | tsukaichu（ほかで使用中） | nai（カメラが無い） | machi（返事が無い）
   async hiraku() {
     if (this.aita) return 'ok';
     const md = navigator.mediaDevices;
@@ -118,10 +140,9 @@ export class Kamera {
       {audio: false, video: {facingMode: 'environment'}},
       {audio: false, video: true},
     ];
-    let st = null,
-      warui = null;
-    for (const c of sei) {
-      const p = md.getUserMedia(c);
+    let i = 0;
+    while (i < sei.length) {
+      const p = md.getUserMedia(sei[i]);
       // 返事がないまま固まることがある（iPhone）。12秒で見切るが、あとから許されたらそのまま使う
       const r = await Promise.race([
         p.then(
@@ -131,12 +152,18 @@ export class Kamera {
         machi(12000).then(() => ({t: 1})),
       ]);
       if (ban !== this.ban) {
-        r.s && tomeru(r.s);
+        p.then(tomeru, () => {}); // やめたあとで許しが届いても、持ったままにしない（返事がまだなら、届いたときに手放す）
         return 'yame';
       }
       if (r.s) {
-        st = r.s;
-        break;
+        const ok = await this.tsunagu(r.s);
+        if (ban !== this.ban) return 'yame';
+        if (ok !== 'ura') return ok ? 'ok' : 'tsukaichu';
+        // 待つあいだに裏へ回っていた。裏ではカメラを持たない。戻ってきたら、もらい直す（許しは済んでいる）
+        await kawaru(false);
+        if (ban !== this.ban) return 'yame';
+        this.jotai = 'hajime';
+        continue;
       }
       if (r.t) {
         p.then(
@@ -150,7 +177,7 @@ export class Kamera {
         ato('カメラの返事が、12秒ない');
         return 'machi';
       }
-      warui = r.e;
+      const warui = r.e;
       ato(`カメラ ${warui.name} ${warui.message}`);
       if (['NotAllowedError', 'SecurityError'].includes(warui.name)) {
         this.jotai = 'yameta';
@@ -161,14 +188,13 @@ export class Kamera {
         return 'nai';
       }
       await machi(500);
+      i++;
     }
-    if (!st) {
-      this.jotai = 'yameta';
-      return 'tsukaichu';
-    }
-    return (await this.tsunagu(st)) ? 'ok' : 'tsukaichu';
+    this.jotai = 'yameta';
+    return 'tsukaichu';
   }
 
+  // 許しの出た映像をつなぐ。返すのは true（映った） | false（コマが来ない・途中でやめた） | 'ura'（裏へ回ったので、手放した）
   async tsunagu(st) {
     this.st = st;
     const v = this.v;
@@ -176,24 +202,26 @@ export class Kamera {
     v.srcObject = st;
     const t = (this.suji = st.getVideoTracks()[0]);
     this.uragawa = !(t && t.getSettings && t.getSettings().facingMode === 'user');
-    t &&
-      t.addEventListener('ended', () => {
-        if (this.st === st) this.tojiru('kireta');
-      });
+    const kireta = new Promise(r => {
+      t &&
+        t.addEventListener('ended', () => {
+          if (this.st !== st) return;
+          if (this.aita) this.tojiru('kireta');
+          else r(false); // つながる前に切られた
+        });
+    });
     const deta = new Promise(r => {
       if (v.readyState >= 2 && v.videoWidth) r(true);
       else v.addEventListener('loadeddata', () => r(true), {once: true});
     });
-    try {
-      await v.play();
-    } catch (e) {}
-    const ok = await Promise.race([deta, machi(6000).then(() => false)]);
-    if (!ok || this.st !== st) {
+    v.play().catch(() => {}); // 待たない（コマが一枚も来ないと、この約束はいつまでも果たされない）
+    const ok = await Promise.race([kawaru(true), deta, kireta, machi(6000).then(() => false)]);
+    if (ok !== true || this.st !== st) {
       tomeru(st);
       if (this.st === st) this.st = null;
       this.jotai = 'yameta';
-      ato('カメラの映像が来ない');
-      return false;
+      if (ok === false) ato('カメラの映像が来ない');
+      return ok === 'ura' && ok;
     }
     this.aita = true;
     this.jotai = 'hajime';
@@ -203,18 +231,23 @@ export class Kamera {
     this.tomari = 0;
     this.maeKita = this.maeMita = 0;
     addEventListener('deviceorientation', this._sensor);
+    if (this.saigo) {
+      const {alpha, beta, gamma} = this.saigo;
+      this._sensor({alpha, beta, gamma, timeStamp: performance.now()});
+    }
     this._mawasu();
     return true;
   }
 
   // 手放す。裏に回るとき・端末のARへ渡すときは必ず呼ぶ（iPhone は撮影の口がひとつしかない）
   tojiru(riyuu) {
+    const mie = this.mie(); // 手放す直前の見え方
     if (this.aita) ato(`カメラを閉じた ${riyuu || ''}`);
     this.ban = (this.ban || 0) + 1;
     this.aita = false;
     this.jotai = 'yameta';
     this.katamuku = false;
-    this.sensorT = 0;
+    this.naiMae = null;
     removeEventListener('deviceorientation', this._sensor);
     if (this.cb && this.v.cancelVideoFrameCallback) this.v.cancelVideoFrameCallback(this.cb);
     this.cb = 0;
@@ -226,7 +259,7 @@ export class Kamera {
     this.yomi = false;
     this.ima = null;
     if (riyuu === 'modoru') this.takasa = TAKASA; // 開き直して続けるときは高さを覚えておき、はじめの画面へ戻ったら忘れる
-    this.owatta && this.owatta(riyuu);
+    this.owatta && this.owatta(riyuu, mie);
   }
 
   _sensor(e) {
@@ -237,8 +270,8 @@ export class Kamera {
       (e.timeStamp > 1e6 && e.timeStamp < performance.now() + 1e5) || (e.timeStamp > 0 && Math.abs(e.timeStamp - performance.now()) < 1e4)
         ? e.timeStamp
         : performance.now();
-    this.sensorT = performance.now();
     this.katamuku = true;
+    this.naiTan = false;
     const m = gamenMuki(),
       k = [q.x, q.y, q.z, q.w];
     if (m !== this.tameMuki) {
@@ -326,7 +359,7 @@ export class Kamera {
   }
   // 礎を組む。前のがあれば、いまの姿勢と高さを引き継ぐ（高さが変わると物差しが変わって、御霊の大きさが急に違って見える）
   _kumu() {
-    const mae = this.ishizue ? {p: this.pos.clone(), q: this.q.clone()} : null;
+    const mae = this.ishizue ? this.mie() : null;
     this.ishizue = new Ishizue({
       width: this.gw,
       height: this.gh,
@@ -334,6 +367,9 @@ export class Kamera {
       cameraHeight: Math.min(1.6, Math.max(0.12, this.takasa)),
     });
     for (const [t, k] of this.tame) this.ishizue.pushOrientation(t, k); // 組み直した直後から向きがわかるように、直近の傾きを渡す
+    const l = this.tame[this.tame.length - 1],
+      ima = performance.now();
+    if (l && ima - l[0] > 100) this.ishizue.pushOrientation(ima, l[1]); // 黙っているのは、動いていないから。最後の向きのまま始める
     this.kawari = mae;
   }
   // はじめから組み直す。面の高さの取りちがえや、たまったずれは、礎が自分では気づけないので、人が「置き直す」を押したときに捨てる
@@ -492,9 +528,14 @@ export class Kamera {
       .map(p => ({x: ((p.u - (1 - kw) / 2) / kw) * this.ba.w, y: ((p.v - (1 - kh) / 2) / kh) * this.ba.h, state: p.state}));
   }
 
-  // 傾きセンサーがしばらく来ていないか
+  // 傾きを読めない端末か（ひらいてから、まだ一度も届かない）。届いていた知らせが途中で黙っても、読めないとはみなさない。
+  // Android の Chrome は 0.1度より小さい動きを知らせてこないので、台に置いて撮ると黙る。そのあいだ礎は、見た目だけで追いつづける
   get sensorNai() {
-    return this.aita && performance.now() - this.t0 > 1500 && performance.now() - (this.sensorT || 0) > 1500;
+    return this.aita && !this.katamuku && (this.naiTan || performance.now() - this.t0 > 1500);
+  }
+  // 画面に出ている見え方の、カメラの位置と向き（傾きを読めないあいだは、決まった見下ろし方）
+  mie() {
+    return this.sensorNai ? {p: TOME.p.clone(), q: TOME.q.clone()} : {p: this.pos.clone(), q: this.q.clone()};
   }
 
   // 描く直前に: いま敷くコマと、その位置をカメラに写す
@@ -517,18 +558,19 @@ export class Kamera {
     cam.near = 0.01;
     cam.far = 30;
     cam.updateProjectionMatrix();
-    if (this.sensorNai) {
-      cam.position.set(0, TAKASA, 0);
-      cam.quaternion.setFromAxisAngle(_X, -30 * DEG);
-    } else {
-      cam.position.copy(this.pos);
-      cam.quaternion.copy(this.q);
-    }
+    const nai = this.sensorNai;
+    // 机に留めるのと、画面に留めるのとが替わった（待っても傾きが届かない・遅れて届きはじめた）。並びを、いままでの見え方から引き継ぐ
+    if (this.naiMae !== null && nai !== this.naiMae && this.utsutta) this.utsutta({p: cam.position.clone(), q: cam.quaternion.clone()});
+    this.naiMae = nai;
+    if (nai) this.naiTan = true;
+    cam.position.copy(nai ? TOME.p : this.pos);
+    cam.quaternion.copy(nai ? TOME.q : this.q);
     cam.updateMatrixWorld(true);
     return true;
   }
 }
-const _X = new THREE.Vector3(1, 0, 0),
+// 傾きを読めないときの、決まった見下ろし方
+const TOME = {p: new THREE.Vector3(0, TAKASA, 0), q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -30 * DEG)},
   _k = new THREE.Vector3();
 
 const tomeru = s => {

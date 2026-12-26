@@ -241,13 +241,13 @@ export class Tracker {
     if (s.ok && s.predict(t, this.Rp)) {
       /* センサーの向き */
     } else if (this.started) this.Rp.set(this.R);
-    else {
+    else if (!s.raw(t, this.Rp)) {
       this.Rp.fill(0);
       this.Rp[0] = 1;
       this.Rp[4] = this.Rp[8] = -0.743;
       this.Rp[5] = -0.669;
       this.Rp[7] = 0.669;
-    } // センサーが無い: 机を42度見下ろしていると仮定して始める
+    } // 傾きが一度も届いていない: 机を42度見下ろしていると仮定して始める（途切れているだけなら、最後に届いた向きから）
     // センサーの示す鉛直（カメラ軸）。取り付けの傾き b は束調整が推定する
     this.gOk = false;
     if (s.ok && s.raw(t, this._a)) {

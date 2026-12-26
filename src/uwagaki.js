@@ -29,8 +29,8 @@ function katamari(s) {
     const z = o[o.length - 1],
       tsugi = z !== undefined && (/^[…—─]+$/.test(z) || mae === 'お' || mae === 'ご');
     if (tsugi) o[o.length - 1] += w;
-    else if (/^[…]/.test(w) && (!z || /[。？！?!　]$/.test(z))) o.push(w);
-    else if (z && (ATAMA.includes(w[0]) || w === '　' || w === ' ' || (!/[、。？！?!…　]$/.test(z) && HIRA.test(w)))) o[o.length - 1] += w;
+    else if (/^[…]/.test(w) && (!z || /[。？！?!　 ]$/.test(z))) o.push(w);
+    else if (z && (ATAMA.includes(w[0]) || w === '　' || w === ' ' || (!/[、。？！?!…　 ]$/.test(z) && HIRA.test(w)))) o[o.length - 1] += w;
     else o.push(w);
     mae = w;
   }
@@ -59,7 +59,7 @@ export function oru(x, s, max) {
         const w = hiku(l);
         if (w > max) break;
         if (j + 1 < n && ATAMA.includes(t[j + 1][0]) && t[j + 1][0] !== '…') continue;
-        const kire = j + 1 === n ? 0 : /[。？！?!…　]$/.test(l) ? -0.35 : /、$/.test(l) ? -0.22 : 0.1;
+        const kire = j + 1 === n ? 0 : /[。？！?!…　] ?$/.test(l) ? -0.35 : /、$/.test(l) ? -0.22 : 0.1;
         const d = (w - heikin) / max;
         const c = best[j + 1] + d * d * 2 + 1 + kire + (j + 1 === n && [...l].length < 3 ? 2 : 0);
         if (c < best[i]) {

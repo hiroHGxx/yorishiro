@@ -37,9 +37,13 @@ function arawaZai(m, u) {
   m.userData.yori = 1;
   m.onBeforeCompile = s => {
     for (const k in u) s.uniforms[k] = u[k];
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vYori;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvYori = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vYori; uniform float uTake;').replace(
+      '#include <project_vertex>',
+      // 面より下へ出る所（座ったときの尾・長い髪・裾）は、面の上に寝かせる。机の映像には奥行きが無く、そのままだと机を突き抜けて垂れて見える
+      `#include <project_vertex>
+vYori = (modelMatrix * vec4(transformed, 1.)).xyz;
+if (vYori.y < 0.) { float ys = uTake * .012; vYori.y = ys * (exp(vYori.y / ys) - 1.); mvPosition = viewMatrix * vec4(vYori, 1.); gl_Position = projectionMatrix * mvPosition; }`
+    );
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
@@ -328,6 +332,7 @@ export class Mitama {
     this.take = take;
     this.s = take / SEI;
     this.karada.scale.setScalar(this.s);
+    if (this.arawa) this.arawa.uTake.value = take;
     if (this.kage) this.sukui();
   }
   get top() {
@@ -833,7 +838,7 @@ export class Mitama {
     q.copy(_pq);
     // 振は拍から決まる。腕は少し遅れてついてくるので、そのぶん先の拍を見る
     const f = FURI[this.sugata],
-      S = f ? f(this.haku()) : SUGATA[this.sugata];
+      S = f ? f(this.haku(), this.hito.fude) : SUGATA[this.sugata];
     if (f || this.ude) {
       if (!this.ude) this.ude = {};
       const k = 1 - Math.exp(-dt * 13);

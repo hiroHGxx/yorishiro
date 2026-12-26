@@ -45,6 +45,7 @@ const GRIDS = [
 const UNLIT_MIX = 0.5; // 光を受けない材質を、自発光へ逃がす割合（残りは普通に光を受ける）
 const UNLIT_ROUND = 0.2; // 光を受けない材質の法線を決める、仮の丸みの半径（背丈との比）
 const GAP = 1e-4; // 目に見えない隙間（背丈との比。20cm なら 0.02mm）。重なった薄い膜どうしと、面の表と裏をこれだけ離す
+const LAY = 0.012; // 床より下へ出る所を寝かせる厚み（背丈との比。20cm なら 2.4mm）
 const HOLD_ANGLE = 10; // RealityKit が作り直した法線が、書いた法線からこの角度（度）より離れる点が、
 const HOLD_SHARE = 0.05; // この割合以上あるひと続きの面には、法線の支えを入れる（holdNormals）
 const GLOW_MAX = 0.5; // 見え方合わせで、自発光へ回す割合の上限（暗い部屋で浮かないように）
@@ -68,6 +69,8 @@ const PICTURE_MAX = 1536; // 画像テクスチャの 1 辺の上限
  * @param {Map|null} [o.rest]       restPose(root) の控え。別の動きを再生している最中にも書き出すなら渡す。省くと、動きに記録の
  *                                  無い骨は、向きだけを束ねたときの姿に戻し、位置と拡縮は今の値を使う（公式モデルでは、動きが
  *                                  切り替わる 0.3 秒ほどのあいだに書き出したときだけ、肩や腕が数 mm〜1cm ずれることがある）
+ * @param {number} [o.ground]       床の高さ（root の座標）。最初の姿勢でここより下へ出る所（座ったときの尾・長い髪・裾）は、床に寝かせる。
+ *                                  省くと、最初の姿勢のいちばん低い所を床にする（尾が垂れていれば、体ごと浮く）
  * @param {boolean} [o.asSeen]      true（既定）なら、three.js の画面（ACESFilmic・露出 1）で見えている色が RealityKit でも
  *                                  同じに映るように色を直す。false なら材質の色をそのまま渡す
  * @param {boolean} [o.keepNormals] true（既定）なら、モデルに書かれた法線（顔や髪の陰の出方）が RealityKit でも保たれるように、
@@ -85,6 +88,7 @@ export async function toUsdz({
   fps = 30,
   onProgress,
   rest = null,
+  ground,
   asSeen = true,
   keepNormals = true,
   info = {},
@@ -107,7 +111,8 @@ export async function toUsdz({
     await pace.turn(0.05, 'collect');
 
     const motion = await sampleMotion(rig, clip, fps, pace); // 0.05 → 0.20
-    const place = await placeModel(parts, rig, motion, {height, modelHeight, yaw}, pace); // → 0.35
+    const place = await placeModel(parts, rig, motion, {height, modelHeight, yaw, ground}, pace); // → 0.35
+    if (place.sunk) layDown(parts, rig, motion, place);
 
     await findSides(parts, pace);
     const look = await bakeLook(parts, asSeen, pace); // → 0.70
@@ -557,7 +562,7 @@ async function sampleMotion(rig, clip, fps, pace) {
 //   base  … 頂点に先に掛けておく行列 = space × 根の骨の先祖。束ねる前の形も、正しい大きさで立つ
 // USD 側の計算 Σ w × 骨 × バインドの逆 × 頂点 は、
 //   骨 = space W (1/unit)、バインド = base I⁻¹ (1/unit)、頂点 = base p と置くと、space Σ w W I p に等しい
-async function placeModel(parts, rig, motion, {height, modelHeight, yaw}, pace) {
+async function placeModel(parts, rig, motion, {height, modelHeight, yaw, ground}, pace) {
   const {joints, nodes} = rig,
     J = joints.length;
   const r = joints.findIndex(j => j.parent < 0),
@@ -609,7 +614,9 @@ async function placeModel(parts, rig, motion, {height, modelHeight, yaw}, pace) 
     }
     return Math.abs(lo + hi) / 2 > tall * 0.05 ? (lo + hi) / 2 : 0;
   };
-  const floor = first[1],
+  // 床: ふだんは最初の姿勢のいちばん低い所（足の裏）。そこが決められた床よりはっきり下なら、尾や髪が垂れているとみて、決められた床を使う
+  const sunk = ground !== undefined && first[1] < ground - tall * LAY,
+    floor = sunk ? ground : first[1],
     center = [mid(0), mid(2)];
   const space = turn
     .clone()
@@ -620,9 +627,61 @@ async function placeModel(parts, rig, motion, {height, modelHeight, yaw}, pace) 
 
   const shift = new Vector3(center[0], floor, center[1]).applyMatrix4(turn);
   const extent = Float32Array.from(box, (v, i) => (v - shift.getComponent(i % 3)) * scale);
+  if (sunk) extent[1] = 0;
 
   await pace.turn(0.35, 'place');
-  return {height, tall, scale, unit, yaw, turn, space, base, floor, center, extent, plain, first, box};
+  return {height, tall, scale, unit, yaw, turn, space, base, floor, sunk, center, extent, plain, first, box};
+}
+
+// 床より下へ出る点を、床のすぐ上へ寝かせる。画面では頂点の計算で寝かせているが（mitama.js の arawaZai）、渡した先ではそれができない。
+// そこで、最初の姿勢で「床の上」に来るように、束ねる前の形のほうを動かしておく:
+//   骨で動かしたあとに足したい縦のずれを、その点の混ぜ行列の逆でくぐらせて、もとの頂点に足す
+function layDown(parts, rig, motion, {floor, tall}) {
+  const s = tall * LAY,
+    M = skinMatrices(rig, motion, 0, IDENTITY),
+    done = new Map(), // 同じメッシュの部品は、頂点の並びを分け合っている
+    a = new Float64Array(12),
+    back = new Matrix3();
+  for (const p of parts) {
+    if (done.has(p.pos)) {
+      p.pos = done.get(p.pos);
+      continue;
+    }
+
+    const b = p.skin?.bind.elements,
+      out = p.pos.slice();
+    if (b) back.setFromMatrix4(p.skin.bind).invert();
+    for (let i = 0; i < p.n; i++) {
+      a.fill(0);
+      for (let k = 0; k < 4; k++) {
+        const w = p.skin ? p.skin.weight[i * 4 + k] : k ? 0 : 1;
+        if (!w) continue;
+        const o = (p.skin ? p.skin.map[p.skin.index[i * 4 + k]] : p.rigid) * 12;
+        for (let c = 0; c < 12; c++) a[c] += w * M[o + c];
+      }
+
+      _v.fromArray(p.pos, i * 3);
+      if (b) _v.applyMatrix4(p.skin.bind);
+      const h = a[1] * _v.x + a[4] * _v.y + a[7] * _v.z + a[10] - floor;
+      if (h >= s) continue;
+
+      // 混ぜ行列の逆の、縦の列だけが要る。つぶれた混ざり方の点（逆が大きくなりすぎる）は触らない
+      const x = a[6] * a[5] - a[3] * a[8],
+        y = a[0] * a[8] - a[6] * a[2],
+        z = a[3] * a[2] - a[0] * a[5],
+        det = a[1] * x + a[4] * y + a[7] * z,
+        big = Math.hypot(a[0], a[1], a[2]) * Math.hypot(a[3], a[4], a[5]) * Math.hypot(a[6], a[7], a[8]);
+      if (Math.abs(det) < big * 0.05) continue;
+      _v.set(x, y, z).multiplyScalar(((s * s) / (2 * s - h) - h) / det); // 高さ s で滑らかにつながり、下へ行くほど床に近づく（重なる順は保つ）
+      if (b) _v.applyMatrix3(back);
+      out[i * 3] += _v.x;
+      out[i * 3 + 1] += _v.y;
+      out[i * 3 + 2] += _v.z;
+    }
+
+    done.set(p.pos, out);
+    p.pos = out;
+  }
 }
 
 // 頂点を動かす行列 = front × 骨の行列 × バインドの逆行列（コマ f）

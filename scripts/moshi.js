@@ -94,13 +94,14 @@ const cam = new THREE.PerspectiveCamera(FOV, W / H, 0.01, 10),
   rec = [];
 let t0 = 0,
   n = 0,
-  ugoku = 1;
+  ugoku = 1,
+  taka = 0.4;
 // 手持ちの動き: 弧を描いて回りこみ、すこし寄り、手ぶれが乗る
 function michi(t) {
   const u = Math.max(0, t - 1.2) * ugoku,
     a = Math.sin(u * 0.55) * 0.62,
     d = 0.46 - 0.1 * Math.sin(u * 0.4),
-    h = 0.4 + 0.07 * Math.sin(u * 0.7) - 0.05 * Math.cos(u * 0.33);
+    h = taka + 0.07 * Math.sin(u * 0.7) - 0.05 * Math.cos(u * 0.33);
   cam.position.set(Math.sin(a) * d + 0.004 * Math.sin(t * 9.1), h + 0.003 * Math.sin(t * 7.3), Math.cos(a) * d + 0.003 * Math.sin(t * 8.2));
   T.set(0.02 * Math.sin(u * 0.9) + 0.003 * Math.sin(t * 11), 0.02, 0.01 + 0.003 * Math.sin(t * 6));
   cam.up.set(0.03 * Math.sin(u * 0.8), 1, 0);
@@ -146,13 +147,18 @@ function kaku() {
 }
 window.moshi = {
   rec,
+  damatte: false, // 傾きの知らせだけを止める（Android の Chrome は、台に置いて動かないと、知らせてこなくなる）
   ugoku: v => {
     ugoku = v;
+  },
+  // 目の高さ（m）。低くすると、机を浅く見下ろす
+  takasa: v => {
+    taka = v;
   },
   hajime() {
     t0 = performance.now();
     this.koma = setInterval(kaku, 1000 / 30);
-    setInterval(() => katamuki((performance.now() - t0) / 1000 - 0.012), 1000 / 60);
+    setInterval(() => this.damatte || katamuki((performance.now() - t0) / 1000 - 0.012), 1000 / 60);
     navigator.mediaDevices.getUserMedia = async () => ov.captureStream(30);
   },
   // 映像のコマだけを止める（電話や Siri に割り込まれた iPhone の真似。切れたとは言わず、黙る）
