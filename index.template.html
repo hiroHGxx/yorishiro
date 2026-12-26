@@ -77,7 +77,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:
 .kao i{display:block;width:100%;height:100%;border-radius:4px;background:#1B1B2E url(img/kao.webp) no-repeat;background-size:700% 700%}
 .kao[aria-selected=true],.kao[aria-pressed=true]{padding:2px;background:linear-gradient(180deg,#F0CE7E,#D9A94C,#95713A);box-shadow:0 3px 9px rgba(0,0,0,.5)}
 .kao[aria-disabled=true]>i{opacity:.42}.kao .iru{position:absolute;right:-2px;top:-2px;width:12px;height:12px;border-radius:50%;background:var(--kin);border:2px solid var(--men)}
-.en{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--men);box-shadow:0 0 0 1px rgba(217,169,76,.55)}.kao .en{position:absolute;right:-4px;bottom:-4px}.enN{display:flex;align-items:flex-start;gap:7px;margin:0 0 8px}.enN .en{flex:none}
+.en{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--men);box-shadow:0 0 0 1px rgba(217,169,76,.55)}.kao .en{position:absolute;right:-4px;bottom:-4px}
 #kaimaku .oshi.omo{width:100%;max-width:340px;height:52px}
 #kaimaku .oshi.shizu{margin-top:9px;height:44px;width:100%;max-width:340px}
 .dekiru{margin:-2px 0 9px;font-size:12.5px;line-height:1.5;color:#CFC7D8;text-align:center;text-wrap:balance}
@@ -100,7 +100,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:
 #shatta.roku::before{opacity:.35}#shatta.roku svg{opacity:1}#shatta.roku i{width:28px;height:28px;border-radius:5px;background:var(--aka)}
 .roku #bMitama,.roku #bShigusa,.roku #modoru,.roku #chouB{visibility:hidden}
 #dougu .oku{max-width:440px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:9px}
-.okuR{width:100%;display:flex;justify-content:center;gap:9px}#dougu .oku .oshi{height:54px}#dougu .oku .oshi.omo{width:min(100%,300px)}#yame{flex:none;min-width:0;width:100px}
+.okuR{width:100%;display:flex;justify-content:center;gap:9px}#dougu .oku .oshi{height:54px}#dougu .oku .oshi.omo{width:min(100%,300px)}#yame{flex:none;min-width:0;width:100px}#erabuB{display:none;flex:none}
 #dougu .retsu{padding-bottom:5px}
 #dougu .rokuB{position:absolute;left:0;right:0;bottom:calc(var(--ss) + 104px);width:fit-content;max-width:calc(100% - 20px);margin:0 auto;padding:5px 14px;border-radius:10px;background:rgba(24,22,38,.92);text-align:center;text-wrap:balance;font-weight:700;font-size:13px;line-height:1.5;letter-spacing:.06em;font-variant-numeric:tabular-nums}
 
@@ -119,7 +119,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:
 .dare{display:flex;align-items:center;gap:7px;margin-bottom:7px;font-size:12px;font-weight:700;color:var(--usu)}.dare .te{flex:0 1 auto;padding:5px 14px}
 .soegaki{margin-top:8px;font-size:12.5px;line-height:1.6;color:#BDB4CF}
 .te{min-height:44px;padding:5px 6px;border-radius:5px;background:linear-gradient(180deg,#2a2640,#1b1830);box-shadow:inset 0 0 0 .8px rgba(232,228,216,.18);font-weight:700;font-size:13px;line-height:1.35;letter-spacing:.03em;transition:transform 90ms ease-out}
-.te:active{transform:scale(.965)}.te[aria-pressed=true]{box-shadow:inset 0 0 0 1.4px var(--kin);color:var(--kin2)}.te[disabled]{opacity:.35}
+.te:active{transform:scale(.965)}.te[aria-pressed=true]{position:relative;box-shadow:inset 0 0 0 1.4px var(--kin);color:var(--kin2)}.te[aria-pressed=true]::after{content:"";position:absolute;right:6px;top:6px;width:6px;height:6px;border-radius:50%;background:var(--kin2)}.te[disabled]{opacity:.35}
 .te small{display:block;font-size:12px;font-weight:500;color:var(--usu);letter-spacing:0}
 .sen{margin:11px 0 6px;font-size:12px;font-weight:700;letter-spacing:.14em;color:var(--usu);display:flex;align-items:center;gap:9px}.sen::after{content:"";flex:1;height:.8px;background:rgba(232,228,216,.15)}.sen:first-child{margin-top:2px}
 .kaog{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:7px 5px;justify-items:center}
@@ -151,7 +151,7 @@ input[type=range]::-moz-range-track{height:3px;background:#D9A94C}input[type=ran
 .habutae .oshi{width:100%;margin-top:16px}.habutae .oshi+.oshi{margin-top:9px}
 .habutae h3{margin-top:18px;font-size:14px;font-weight:800;letter-spacing:.1em;color:var(--kin2)}.habutae .chii{font-size:12.5px;color:#BDB4CF;line-height:1.75}
 .habutae .moji{display:block;min-height:44px;font-size:12.5px;color:#BDB4CF;text-align:left;text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(217,169,76,.6)}.habutae textarea{display:block;width:100%;margin-top:8px;padding:8px;border:0;border-radius:4px;background:#131320;color:#E8E4D8;font:12px/1.5 ui-monospace,Menlo,monospace;-webkit-user-select:text;user-select:text}
-.habutae .gyo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.habutae .tsunagi{display:grid;margin-top:8px}.habutae .tsunagi a{display:flex;align-items:center;min-height:44px;font-size:13.5px}
 #utsushi .e{position:relative;flex:0 1 auto;min-height:0;display:flex;animation:utsuD .34s var(--de)}
 @keyframes utsuD{from{opacity:0;transform:translateY(16px) rotate(-1.2deg) scale(.97)}}
 #utsushi img,#utsushi video{display:block;max-width:100%;max-height:calc(100vh - 248px - var(--su) - var(--ss));max-height:calc(100dvh - 248px - var(--su) - var(--ss));border-radius:4px;box-shadow:0 0 0 1px rgba(217,169,76,.6),0 14px 38px rgba(0,0,0,.7);-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
@@ -162,7 +162,7 @@ input[type=range]::-moz-range-track{height:3px;background:#D9A94C}input[type=ran
 #ten{position:absolute;inset:0;z-index:3;pointer-events:none;width:100%;height:100%}
 
 /* 横に広い画面: えらぶ板・しぐさの板は右に寄せ、御霊を隠さない */
-@media (min-width:640px) and (min-aspect-ratio:1/1){
+@media (min-width:560px) and (min-aspect-ratio:1/1){
  #kaimaku .shita{left:auto;right:5vw;bottom:auto;top:50%;transform:translateY(-50%);width:min(440px,46vw);padding:26px 28px 20px;border-radius:5px;background:radial-gradient(ellipse 220% 220% at 50% -30%,rgba(36,32,62,.95),rgba(24,20,50,.95) 42%,rgba(17,15,30,.95));box-shadow:0 18px 44px rgba(0,0,0,.6),0 0 0 .8px rgba(232,228,216,.16)}
  #kaimaku h1{left:calc(var(--sh) + 5vw);top:9vh}
  #kaimaku .retsu{--u:0px;--s:0px;width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));max-height:clamp(100px,calc(100vh - 380px),290px);overflow-y:auto;overflow-x:hidden;padding:3px 3px 8px;scrollbar-width:none;scroll-snap-type:none;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(transparent,#000 var(--u),#000 calc(100% - var(--s)),transparent);mask-image:linear-gradient(transparent,#000 var(--u),#000 calc(100% - var(--s)),transparent)}
@@ -191,16 +191,21 @@ input[type=range]::-moz-range-track{height:3px;background:#D9A94C}input[type=ran
  #kaimaku .qr svg{flex:none;width:92px;height:92px;padding:7px;background:#E8E4D8;border-radius:4px;stroke:none;fill:#131320}
 }
 @media (max-height:700px) and (max-width:639px),(max-height:500px){.dekiru{display:none}}
+/* 小さな電話を横に: 板の四つの札が、とじる釦に隠れない */
+@media (max-width:700px) and (min-aspect-ratio:1/1){.dan{gap:0}.dan button{padding:0 5px;font-size:12.5px;letter-spacing:0}.dan button[aria-selected=true]::after{left:5px;right:5px}}
 @media (max-height:600px) and (max-width:639px){.nafuda{min-height:74px}.nafuda .copy{-webkit-line-clamp:1;min-height:21px}#kaimaku .shita{padding-top:30px}.kao{width:52px;height:52px}}
 /* 電話を横に */
 @media (max-height:500px) and (min-aspect-ratio:1/1){
  #kaimaku h1{top:calc(var(--su) + 14px);left:calc(var(--sh) + 18px)}#kaimaku h1 .dai{font-size:42px}
- #kaimaku .shita{right:calc(var(--sm) + 60px);padding:12px 18px 10px}.nafuda{min-height:0}.nafuda h2{font-size:22px}.nafuda .copy{-webkit-line-clamp:2;min-height:0}
+ #kaimaku .shita{right:calc(var(--sm) + 60px);padding:12px 18px 10px;max-height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#kaimaku .shita>*{flex:none}.nafuda{min-height:0}.nafuda h2{font-size:22px}.nafuda .copy{-webkit-line-clamp:2;min-height:0}
  #kaimaku .retsu{display:flex;overflow-x:auto;overflow-y:hidden;max-height:none;-webkit-mask-image:none;mask-image:none}#kaimaku .kao{width:60px;height:60px}
  #kaimaku .oshi.omo{height:46px}#kaimaku .oshi.shizu{height:44px;margin-top:7px}.kotowari{margin-top:7px}
- #dougu{padding-top:14px;padding-bottom:calc(var(--ss) + 6px)}#dougu .oku{gap:5px}#dougu .oku .oshi{height:46px}#dougu .oku .retsu{display:none}
+ #dougu{padding-top:14px;padding-bottom:calc(var(--ss) + 6px)}#dougu .oku{gap:5px}#dougu .oku .oshi{height:46px}#dougu .oku .retsu,#yobu.nashi{display:none}#erabuB{display:inline-flex;min-width:96px}
  #utsushi{flex-direction:row!important;gap:26px!important}#utsushi img,#utsushi video{max-width:52vw;max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px)}#utsushi .shi{width:min(300px,34vw)}
 }
+/* とても低い画面（小さな電話を横に・Safari の帯が出ているとき）: 二つの釦が、送らずに見えるように詰める */
+@media (max-height:335px) and (max-width:700px) and (min-aspect-ratio:1/1){.nafuda .kyou:empty{display:none}.nafuda .copy{-webkit-line-clamp:1}}
+@media (max-height:300px) and (min-aspect-ratio:1/1){.nafuda .kyou,.nafuda .copy{display:none}#kaimaku .shita{padding-top:6px}#kaimaku .kao{width:46px;height:46px}#kaimaku .oshi.omo{height:44px}#kaimaku .oshi.shizu{margin-top:5px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -234,17 +239,17 @@ input[type=range]::-moz-range-track{height:3px;background:#D9A94C}input[type=ran
   <div class="oku" id="okuG" hidden>
    <div class="retsu" id="oRetsu" role="listbox" aria-label="呼ぶ御霊を選ぶ"></div>
    <div class="michi" style="margin:0"><i id="oMichi"></i></div>
-   <div class="okuR"><button class="oshi shizu" id="yame" hidden><span>やめる</span></button><button class="oshi omo" id="yobu"><span>ここに呼ぶ</span></button></div>
+   <div class="okuR"><button class="oshi shizu" id="yame" hidden><span>やめる</span></button><button class="oshi shizu" id="erabuB"><span>替える</span></button><button class="oshi omo" id="yobu"><span>ここに呼ぶ</span></button></div>
   </div>
   <div class="yoko" id="iruG" hidden>
    <button class="hi" id="bMitama" aria-expanded="false" aria-controls="itaM"><svg viewBox="0 0 28 28"><path d="M14.2 2.8c.5 3.6 6.8 6.4 6.8 13.1a7 7 0 0 1-14 0c0-3 1.500-4.800 3-6.700.3 1.600.9 2.500 1.900 3 .200-3.500.500-6.600 2.300-9.400Z"/><path d="M11.300 17.200v1.300M16.700 17.200v1.300"/></svg><span>御霊</span></button>
    <button id="shatta" aria-label="写真を撮る。長く押すと動画"><i></i><svg viewBox="0 0 82 82"><circle id="rokuM" cx="41" cy="41" r="39" pathLength="100" stroke-dasharray="0 100"/></svg></button>
-   <button class="hi" id="bShigusa" aria-expanded="false" aria-controls="itaS"><svg viewBox="0 0 28 28"><path d="M14 23.500 3.800 10.800a15.500 15.500 0 0 1 20.400 0L14 23.500Z"/><path d="M14 23.500 9 8M14 23.500 14 7.200M14 23.500 19 8M8.300 16.400a9 9 0 0 1 11.400 0"/></svg><span>しぐさ</span></button>
+   <button class="hi" id="bShigusa" aria-expanded="false" aria-controls="itaS"><svg viewBox="0 0 28 28"><path d="M14 23.500 3.800 10.800a15.500 15.500 0 0 1 20.400 0L14 23.500Z"/><path d="M14 23.500 9 8M14 23.500 14 7.200M14 23.500 19 8M8.300 16.400a9 9 0 0 1 11.400 0"/></svg><span>しぐさ・歌</span></button>
   </div>
   <p class="rokuB" id="rokuB" hidden></p>
  </section>
 
- <section class="ita" id="itaS" aria-label="しぐさ" hidden>
+ <section class="ita" id="itaS" aria-label="しぐさ・顔・歌と舞・置き方" hidden>
   <div class="atama"><div class="dan" id="danS" role="tablist"></div><button class="maru" data-toji aria-label="とじる"><i><svg width="15" height="15" viewBox="0 0 24 24" stroke="#D9A94C" stroke-width="2.200"><path d="m6 6 12 12M18 6 6 18"/></svg></i></button></div>
   <div class="naka" id="nakaS" role="tabpanel"></div>
  </section>
@@ -264,7 +269,7 @@ input[type=range]::-moz-range-track{height:3px;background:#D9A94C}input[type=ran
    <button class="oshi omo" id="nokosu"><span>写真に残す</span></button>
    <button class="oshi shizu" id="uSoto" hidden><span>いつものブラウザでひらく</span></button>
    <div class="narabu"><button class="oshi shizu" id="miseru" hidden><span>人に見せる</span></button><button class="oshi shizu" id="uToji"><span>もどる</span></button></div>
-   <p id="uHi"></p>
+   <p id="uHi" role="status"></p>
   </div>
  </section>
  <section class="kabuse" id="fumi" role="dialog" aria-modal="true" aria-labelledby="fumiD" hidden><div class="habutae" id="fumiN"></div></section>

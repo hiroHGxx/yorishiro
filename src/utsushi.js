@@ -1,5 +1,5 @@
 // 写し — 写真と動画。撮って、見せて、残すところまで
-import {naire} from './uwagaki.js';
+import {naire, fudaMoji} from './uwagaki.js';
 import {ato, mb} from './ashiato.js';
 
 const jpg = (c, q = 0.93) => new Promise((ok, ng) => c.toBlob(b => (b ? ok(b) : ng(new Error('toBlob'))), 'image/jpeg', q));
@@ -14,29 +14,36 @@ export const gafuSute = c => {
   if (c) c.width = c.height = 0;
 };
 
-// 写真。場をもう一度、画面より細かく描いて焼く。shita: 切り落とす下の割合（部屋の絵の外）／hito: 御霊が写っている上と下（画面の px）
-export function shashin(ba, {shita = 0, hito = null} = {}) {
+// 写真。場をもう一度、画面より細かく描いて焼く。shita: 切り落とす下の割合（部屋の絵の外）／haba: 左から何 px までを残すか（右の板に隠れている所は写さない）／
+// hito: 御霊が写っている上と下（画面の px）
+export function shashin(ba, {shita = 0, haba = 0, hito = null} = {}) {
   const k = Math.min(3, 2600 / Math.max(ba.w, ba.h));
-  // 焼いた一枚の、上から y・高さ h のところだけを残す
-  const kiru = (c, y, h) => {
-    const d = gafu(c.width, h);
-    d.getContext('2d').drawImage(c, 0, -y);
-    gafuSute(c);
+  // 焼いた一枚の、上から y・幅 w・高さ h のところだけを残す
+  const kiru = (c, y, h, w = c.width) => {
+    const d = gafu(w, h);
+    try {
+      d.getContext('2d').drawImage(c, 0, -y);
+    } finally {
+      gafuSute(c);
+    }
     return d;
   };
   const yaku = () => ba.yaku(Math.round(ba.w * k), Math.round(ba.h * k));
   let c = yaku();
-  if (shita > 0.004) c = kiru(c, 0, Math.round(c.height * (1 - shita)));
+  const u = c.width / ba.w;
+  if (shita > 0.004 || haba) c = kiru(c, 0, Math.round(c.height * (1 - shita)), haba ? Math.round(haba * u) : c.width);
   ato(`写真 ${c.width}x${c.height}`);
-  const s = {c, u: c.width / ba.w, na: `yorishiro-${toki()}.jpg`, hito, c34: null};
+  const s = {c, u, na: `yorishiro-${toki()}.jpg`, hito, c34: null};
   // 歌の詞が出ているときは、3:4 の切り口の内側へ詞を寄せたものも焼いておく（あとから切ると、詞が途中で欠ける）
   if (kireru(s)) {
     const [y, h] = kiriDoko(s),
       modosu = ba.uwa.shiYose(y / s.u);
-    if (modosu) {
-      s.c34 = kiru(yaku(), y, h);
-      modosu();
-    }
+    if (modosu)
+      try {
+        s.c34 = kiru(yaku(), y, h);
+      } finally {
+        modosu();
+      }
   }
   return s;
 }
@@ -60,7 +67,10 @@ export async function shiageru(s, {namae = null, kiri = false} = {}) {
     c = gafu(s.c.width, h);
     if (kiri && s.c34) c.getContext('2d').drawImage(s.c34, 0, 0);
     else c.getContext('2d').drawImage(s.c, 0, -y);
-    if (namae) naire(c, namae, {u: s.u});
+    if (namae) {
+      await Promise.race([fudaMoji(namae), new Promise(ok => setTimeout(ok, 1500))]); // 名札の書体がまだなら、少しだけ待つ
+      naire(c, namae, {u: s.u});
+    }
   }
   try {
     return new File([await jpg(c)], s.na, {type: 'image/jpeg'});
@@ -113,11 +123,13 @@ export class Rokuga {
     r.ondataavailable = e => {
       if (e.data && e.data.size) kire.push(e.data);
     };
-    const p = new Promise(ok => {
-      r.onstop = () => ok(new File([new Blob(kire, {type: ty})], `yorishiro-${toki()}.${ty === 'video/mp4' ? 'mp4' : 'webm'}`, {type: ty}));
-    });
+    const matomeru = () =>
+        kire.length ? new File([new Blob(kire, {type: ty})], `yorishiro-${toki()}.${ty === 'video/mp4' ? 'mp4' : 'webm'}`, {type: ty}) : null,
+      p = new Promise(ok => {
+        r.onstop = () => ok(matomeru());
+      });
     r.start(1000);
-    this.ima = {r, st, p, t0: performance.now()};
+    this.ima = {r, st, p, matomeru, t0: performance.now()};
   }
   get byou() {
     return this.ima ? (performance.now() - this.ima.t0) / 1000 : 0;
@@ -132,8 +144,13 @@ export class Rokuga {
     this.ima = null;
     this.shiageA = true;
     try {
-      if (i.r.state !== 'inactive') i.r.stop();
-      const f = await Promise.race([i.p, new Promise(ok => setTimeout(ok, 9000, null))]);
+      try {
+        if (i.r.state !== 'inactive') i.r.stop();
+      } catch (e) {
+        ato(`録るのを止められない ${e.name}`);
+      }
+      // 仕上がりの知らせが来ないことがある。9秒で見切って、それまでに届いているぶんで一本にする（一秒ごとに受け取っているので、終わりの一秒ほどが欠けるだけで済む）
+      const f = (await Promise.race([i.p, new Promise(ok => setTimeout(ok, 9000, null))])) || i.matomeru();
       ato(f ? `録れた ${mb(f.size)}` : '録れなかった');
       return f;
     } finally {
@@ -143,7 +160,7 @@ export class Rokuga {
   }
 }
 
-// 残す。共有の窓（iPhone・Android）か、ひと押しの保存（パソコン）
+// 残す口は二つ: 共有の窓（iPhone・Android）と、ひと押しの保存（パソコンや、共有の窓をひらけなかったとき）
 export function kyouyuDekiru(f) {
   try {
     return !!(navigator.canShare && navigator.share && navigator.canShare({files: [f]})) && matchMedia('(pointer: coarse)').matches;
@@ -151,22 +168,23 @@ export function kyouyuDekiru(f) {
     return false;
   }
 }
-// bun を渡すと、その言葉を添えて人に見せる（言葉と一緒には渡せない端末では、写しだけを渡す）
-// otosenai: ひと押しの保存が効かない窓（アプリの中の窓）。共有を断られたら、残せたことにせず 'dame' を返す
-export async function nokosu(f, bun, otosenai) {
-  ato(`残す ${f.type} ${mb(f.size)}`);
-  if (kyouyuDekiru(f)) {
-    const d = {files: [f]};
+// 共有の窓へ渡す。bun を渡すと、その言葉を添える（言葉と一緒には渡せない端末では、写しだけを渡す）
+// 返すのは watashita（渡した。渡した先で残ったかどうかまでは、頁からは分からない） | yameta（人が閉じた） | dame（窓をひらけなかった）
+export async function kyouyu(f, bun) {
+  ato(`渡す ${f.type} ${mb(f.size)}`);
+  const d = {files: [f]};
+  try {
     if (bun && navigator.canShare({...d, text: bun})) d.text = bun;
-    try {
-      await navigator.share(d);
-      return 'kyouyu';
-    } catch (e) {
-      ato(`共有の窓 ${e.name}`);
-      if (e.name === 'AbortError') return 'yameta';
-    }
+    await navigator.share(d);
+    return 'watashita';
+  } catch (e) {
+    ato(`共有の窓 ${e.name}`);
+    return e.name === 'AbortError' ? 'yameta' : 'dame';
   }
-  if (otosenai) return 'dame';
+}
+// ひと押しで保存する。はじまったところまでしか分からない（窓や設定で止められても、知らせは来ない）
+export function hozon(f) {
+  ato(`保存 ${f.type} ${mb(f.size)}`);
   const a = document.createElement('a'),
     u = URL.createObjectURL(f);
   a.href = u;
@@ -175,5 +193,4 @@ export async function nokosu(f, bun, otosenai) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(u), 30000);
-  return 'hozon';
 }

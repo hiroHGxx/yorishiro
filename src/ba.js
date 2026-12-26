@@ -1,6 +1,6 @@
 // 場 — 描く面。背景（宵・公式の背景・カメラの映像）、灯り、影、札、金の粒、吹き出し
 import * as THREE from 'three';
-import {Uwagaki} from './uwagaki.js';
+import {Uwagaki, moji} from './uwagaki.js';
 import {kumu} from './kumu.js';
 import {ato} from './ashiato.js';
 
@@ -24,6 +24,7 @@ export class Ba {
     this.ochita = 0;
     canvas.addEventListener('webglcontextlost', () => {
       this.ochita = 1e-3;
+      this.tebanasu();
       ato('絵の土台が落ちた');
     });
     canvas.addEventListener('webglcontextrestored', () => {
@@ -108,10 +109,10 @@ void main(){
 void main(){ vec3 c = texture2D(uTex, uKiri.xy + vUv * uKiri.zw).rgb; gl_FragColor = vec4(mix(c, vec3(.0745, .0745, .1255), uUsu), 1.); }`,
       {uTex: {value: null}, uKiri: {value: new THREE.Vector4(0, 0, 1, 1)}, uUsu: {value: 0}}
     );
-    // 絵: 公式の背景。見まわすと少しだけずれる
+    // 絵: 公式の背景。見まわすと少しだけずれる。横は、端の先に折り返した絵が続く（右の板に隠れる所まで、ずらせるように）
     this.e = mk(
       `varying vec2 vUv; uniform sampler2D uTex; uniform vec4 uKiri; uniform float uDeru;
-void main(){ vec2 p = uKiri.xy + vUv * uKiri.zw; vec3 c = texture2D(uTex, vec2(p.x, max(p.y, .002))).rgb; c = mix(c, vec3(.055, .05, .095), smoothstep(.03, -.1, p.y)); gl_FragColor = vec4(mix(vec3(.0745, .0745, .1255), c, uDeru), 1.); }`,
+void main(){ vec2 p = uKiri.xy + vUv * uKiri.zw; vec3 c = texture2D(uTex, vec2(1. - abs(1. - abs(p.x)), max(p.y, .002))).rgb; c = mix(c, vec3(.055, .05, .095), smoothstep(.03, -.1, p.y)); gl_FragColor = vec4(mix(vec3(.0745, .0745, .1255), c, uDeru), 1.); }`,
       {uTex: {value: null}, uKiri: {value: new THREE.Vector4(0, 0, 1, 1)}, uDeru: {value: 1}}
     );
     this.shiku('yoi');
@@ -121,6 +122,20 @@ void main(){ vec2 p = uKiri.xy + vUv * uKiri.zw; vec3 c = texture2D(uTex, vec2(p
     this.yoi.visible = na === 'yoi';
     this.utsuru.visible = na === 'utsuru';
     this.e.visible = na === 'e';
+  }
+
+  // 絵の土台が落ちたら、積みこんであった形・肌理・手順の控えも手放す。戻ったあとの一コマめで、手元の絵から積みなおされる
+  // （控えを残すと、戻ったあとに御霊が替わるたび、もう無い土台の物を片づけようとして、警告が何百も出る）
+  tebanasu() {
+    for (const s of [this.scene, this.uwa.scene])
+      s.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.skeleton) o.skeleton.dispose();
+        for (const m of o.material ? [].concat(o.material) : []) {
+          for (const t of [...Object.values(m), ...Object.values(m.uniforms || {}).map(u => u.value)]) if (t && t.isTexture) t.dispose();
+          m.dispose();
+        }
+      });
   }
 
   // 絵を敷く。中心と寄りは fx,fy（0〜1・既定は中央）で決める
@@ -185,6 +200,7 @@ void main(){ vec2 p = uKiri.xy + vUv * uKiri.zw; vec3 c = texture2D(uTex, vec2(p
     this.fuchi.target.position.set(x, take * 0.5, z);
     this.kagi.target.updateMatrixWorld();
     this.fuchi.target.updateMatrixWorld();
+    this.yuka.position.set(x, 0, z); // 影を受ける床も付いていく（机では、原点から離れた所に立つ）
     this.sashi = {x, z, take, muki};
   }
   kageHiro(rad) {
@@ -264,20 +280,24 @@ void main(){ vec2 p = uKiri.xy + vUv * uKiri.zw; vec3 c = texture2D(uTex, vec2(p
       r = this.r;
     w &= ~1;
     h &= ~1;
-    r.setSize(w, h, false);
-    r.setViewport(0, 0, w, h);
-    this.tsubu.update(0, this.cam, h);
-    r.clear();
-    r.render(this.scene, this.cam);
-    if (uwa) this.uwa.egaku(r);
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    c.getContext('2d').drawImage(this.canvas, 0, 0);
-    r.setSize(W, H, false);
-    r.setViewport(0, 0, W, H);
-    this.egaku(0);
-    return c;
+    try {
+      r.setSize(w, h, false);
+      r.setViewport(0, 0, w, h);
+      this.tsubu.update(0, this.cam, h);
+      r.clear();
+      r.render(this.scene, this.cam);
+      if (uwa) this.uwa.egaku(r);
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      c.getContext('2d').drawImage(this.canvas, 0, 0);
+      return c;
+    } finally {
+      // 焼けなくても（画布の広さが足りないなど）、描く画素の数は元へ戻す
+      r.setSize(W, H, false);
+      r.setViewport(0, 0, W, H);
+      this.egaku(0);
+    }
   }
 }
 
@@ -336,10 +356,12 @@ class Fuda {
     this.maku = 0;
     this.na = null;
   }
-  kaku(na, yomi) {
-    const k = na + document.fonts.check('800 40px "Shippori Mincho B1"', na);
+  kaku(na) {
+    const mada = moji([800, na]),
+      k = na + !mada;
     if (this.na === k) return;
     this.na = k;
+    if (mada) mada.then(() => this.na === k && this.kaku(na)); // 書体が遅れて届いたら、描き直す
     const c = this.cv,
       x = c.getContext('2d'),
       W = c.width,

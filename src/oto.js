@@ -44,6 +44,7 @@ export function hodoku(a) {
 }
 
 const KABAN_MAX = 40e6; // 復号した音を手元に置く上限（バイト）
+const UTA_MIKIRU = 40e3; // 歌の取り寄せを見切るまで（ミリ秒。歌はひとつ 1〜2MB）
 export class Oto {
   constructor(ne = 'oto/') {
     this.ne = ne;
@@ -270,7 +271,8 @@ export class Oto {
     const mk = (this._utaMatsu = {});
     let k;
     try {
-      k = await this._fukugou(f);
+      // 返事が無いまま、いつまでも「迎えています」で止まらないように見切る（取り寄せは続くので、次に頼まれたときは、すぐ始められる）
+      k = await Promise.race([this._fukugou(f), new Promise((_, ng) => setTimeout(ng, UTA_MIKIRU))]);
     } catch (e) {
       return null;
     }

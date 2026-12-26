@@ -1,6 +1,6 @@
 // 渡す — iPhone に元から入っているAR（Quick Look）へ、御霊を持たせる。動いたままの USDZ を、この場で作る
 //   Android の Scene Viewer へは渡さない。公式の決まりで、頂点の色・表情の変形・二つ以上の動きを持つ GLB は受け付けない（御霊の3Dは全部持っている）
-import {AnimationClip, AnimationMixer, LoopOnce, Quaternion, QuaternionKeyframeTrack} from 'three';
+import {AnimationClip, AnimationMixer, Euler, LoopOnce, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack} from 'three';
 import {toUsdz} from './usdz.js';
 import {SEI} from './mitama.js';
 import {SUGATA, mukeru} from './kata.js';
@@ -61,14 +61,44 @@ function kamaeru(m, clip) {
   ]);
 }
 
+// 袖に腕の無い御霊の「小さな舞」は、モデルの動きではなく、体ごとのゆれ（mitama.js の yureru）。立ち姿の動きの長さにちょうど収まる
+// 周期にそろえて、体の根もとの動きとして書き足す
+function yurasu(m, clip) {
+  if (!m.yureru || m.byou || !clip) return clip;
+  const n = Math.max(1, Math.round(clip.duration * 30)),
+    toki = Float32Array.from({length: n + 1}, (_, i) => (clip.duration * i) / n),
+    w = (Math.max(1, Math.round((clip.duration * m.yureru) / 4)) * 4 * Math.PI) / clip.duration,
+    tasu = [];
+  for (const o of m.karada.children) {
+    const r = m.sudachi.get(o);
+    if (!r || clip.tracks.some(t => t.name.startsWith(o.name + '.'))) continue;
+    const moto = new Matrix4().compose(new Vector3(...r.p), new Quaternion(...r.q), new Vector3(...r.s)),
+      p = new Float32Array((n + 1) * 3),
+      q = new Float32Array((n + 1) * 4),
+      M = new Matrix4(),
+      [v, k, s] = [new Vector3(), new Quaternion(), new Vector3()];
+    for (let i = 0; i <= n; i++) {
+      const b = w * toki[i];
+      M.makeRotationFromEuler(new Euler(0, Math.sin(b / 2) * 0.18, Math.sin(b) * 0.09, 'YXZ'))
+        .setPosition(0, Math.abs(Math.cos(b)) * 0.03, 0)
+        .multiply(moto)
+        .decompose(v, k, s);
+      v.toArray(p, i * 3);
+      k.toArray(q, i * 4);
+    }
+    tasu.push(new VectorKeyframeTrack(o.name + '.position', toki, p), new QuaternionKeyframeTrack(o.name + '.quaternion', toki, q));
+  }
+  return new AnimationClip(clip.name, clip.duration, [...clip.tracks, ...tasu]);
+}
+
 export const watasu = {
   // 先に作っておく（iPhone は、押した瞬間にしか AR を開けないため）
-  async junbi(m, {onProgress} = {}) {
+  async junbi(m, {onProgress, signal} = {}) {
     m.kao.totonoeru(true); // 顔は、渡したときのまま動かない
     const t0 = performance.now(),
       f = await toUsdz({
         root: m.karada,
-        clip: kamaeru(m, m.clips[clipNa(m)] || null),
+        clip: yurasu(m, kamaeru(m, m.clips[clipNa(m)] || null)),
         rest: m.sudachi,
         ground: 0, // 座ると、尾や長い髪が足もとより下へ出る。いちばん低い所を床にすると、体ごと浮く
         height: m.take,
@@ -76,6 +106,7 @@ export const watasu = {
         yaw: 0,
         fps: 30,
         onProgress,
+        signal,
       });
     ato(`ARの支度 ${m.hito.id} ${clipNa(m)}${m.sugataTo ? '+' + m.sugata : ''} ${mb(f.size)} ${((performance.now() - t0) / 1000).toFixed(1)}秒`);
     return f;

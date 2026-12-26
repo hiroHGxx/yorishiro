@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {Kao, KAGI} from './kao.js';
-import {SUGATA, FURI, HINERI, SHIGUSA, SHIGUSA_BY, mukeru} from './kata.js';
+import {SUGATA, FURI, FURI_HAYASA, HINERI, SHIGUSA, SHIGUSA_BY, mukeru, magaru} from './kata.js';
 import {restPose} from './usdz.js';
 import {kumu} from './kumu.js';
 import {ato, mb} from './ashiato.js';
@@ -25,7 +25,8 @@ const _a = new V3(),
   _c = new V3(),
   _q = new Q4(),
   _q2 = new Q4(),
-  _pq = new Q4();
+  _pq = new Q4(),
+  _u = {x: 0, z: 0};
 
 // ── 現れる・還る ─────────────────────────────────────────
 // 金の像がすっと育ち、足もとから色づいて動き出す。還るときはその逆。
@@ -309,6 +310,8 @@ export class Mitama {
     this.tsubure = 0;
     this.vt = 0;
     this.saki = null; // 歩いていく先
+    this.hoka = () => []; // いっしょに居る御霊（歩くとき、突き抜けないように）
+    this.erandaTe = null; // しぐさの板で、本人にえらんでもらった姿
     this.koe = () => 0; // 口の開き（声から）
     this.shigusaId = null;
     this.hima = 6 + Math.random() * 6;
@@ -328,7 +331,8 @@ export class Mitama {
   }
 
   // ── 寸法 ──
-  setTake(take) {
+  setTake(take, tochuu) {
+    if (!tochuu) this.takeTo = 0; // 外から決めたら、前に頼まれた伸び縮みは終わり
     this.take = take;
     this.s = take / SEI;
     this.karada.scale.setScalar(this.s);
@@ -400,6 +404,7 @@ export class Mitama {
   }
 
   tatsu(fade = 0.32) {
+    this.saki = null; // 歩いている途中なら、そこで止まる（行き先を残すと、立ち姿のまますべっていく）
     this.shigusaId = null;
     this.once = false;
     this.meTo = 1;
@@ -501,13 +506,41 @@ export class Mitama {
   }
   furitsuke(id, haku) {
     if (this.hito.suberu || !this.H.RightArm || !this.H.RightHand) return;
-    if (this.sugataW < 0.05) this.ude = null;
     this.sugata = id;
     this.haku = haku;
     this.sugataTo = 1;
   }
   hodoku() {
     this.sugataTo = 0;
+  }
+
+  // 行く手の仲間のまわりを回る向き。u は進みたい向き。近づくほど、まっすぐ向かう分を、まわりに沿う分へ振り替える
+  _yokeru(u, cam) {
+    const p = this.ne.position;
+    for (let i = 0; i < 2; i++)
+      for (const h of this.hoka()) {
+        const q = h.ne.position,
+          dx = p.x - q.x,
+          dz = p.z - q.z,
+          k = Math.hypot(dx, dz) || 1e-6,
+          r = (h.take + this.take) * 0.34, // 並んで立てる、いちばん近い間合い（main の yokeru と同じ）
+          w = clamp((r * 0.97 - k) / (r * 0.12), 0, 1),
+          nx = dx / k,
+          nz = dz / k,
+          v = u.x * nx + u.z * nz;
+        if (!w || v >= 0) continue; // 遠いか、離れていくところ
+        if (!this.saki.gawa) {
+          // 回る側は、行く向きに近いほう。まっすぐぶつかるなら、奥（前に出て仲間を隠さない）
+          const yoko = u.z * nx - u.x * nz,
+            temae = (cam.position.z - q.z) * nx - (cam.position.x - q.x) * nz;
+          this.saki.gawa = Math.abs(yoko) > 0.35 ? Math.sign(yoko) : temae > 0 ? -1 : 1;
+        }
+        u.x -= (nx - nz * this.saki.gawa) * v * w;
+        u.z -= (nz + nx * this.saki.gawa) * v * w;
+        const l = Math.hypot(u.x, u.z) || 1;
+        u.x /= l;
+        u.z /= l;
+      }
   }
 
   // 面の上の点まで歩いていく（遠ければ走る）
@@ -521,7 +554,7 @@ export class Mitama {
     this.sugataTo = 0;
     this.waza = null;
     this.yureru = 0;
-    this.saki = {x, z, run};
+    this.saki = {x, z, run, tikai: d, machi: 0, gawa: 0}; // tikai: いちばん近づいた所／machi: それから近づけていない秒／gawa: 仲間のどちら側を回るか
     this.meTo = 0.25;
     if (this.hito.suberu) {
       this._play(this._clip(['Flow_Idle', 'Idle']));
@@ -537,6 +570,7 @@ export class Mitama {
     if (on === this.tsumande) return;
     this.tsumande = on;
     if (on) {
+      this.modori = this.shigusaId && this.shigusaId === this.erandaTe ? this.shigusaId : null; // えらんでもらった姿は、置いたあとに戻す
       this.shigusaId = null;
       this.saki = null;
       this.sugataTo = 0;
@@ -549,7 +583,7 @@ export class Mitama {
     } else {
       this.vh = 0;
       this.kao.set(this.kao.moto, 0);
-      this.tatsu(0.25);
+      if (!this.modori || !this.shigusa(this.modori, {fade: 0.25})) this.tatsu(0.25);
     }
   }
 
@@ -627,7 +661,7 @@ export class Mitama {
       if (Math.abs(a - this.takeTo) < 1e-4) {
         this.setTake(this.takeTo);
         this.takeTo = 0;
-      } else this.setTake(a);
+      } else this.setTake(a, true);
     }
     const p = this.ne.position;
 
@@ -637,15 +671,20 @@ export class Mitama {
         dz = this.saki.z - p.z,
         d = Math.hypot(dx, dz);
       const v = (this.saki.run ? 2.9 : this.hito.suberu ? 0.7 : this.hito.suso ? 0.5 : 0.8) * this.s * 1.0;
-      const want = Math.atan2(dx, dz),
-        da = wrap(want - this.muki);
+      _u.x = d > 1e-5 ? dx / d : 0;
+      _u.z = d > 1e-5 ? dz / d : 0;
+      this._yokeru(_u, cam);
+      const da = wrap(Math.atan2(_u.x, _u.z) - this.muki);
       this.muki = wrap(this.muki + clamp(da, -9 * dt, 9 * dt));
       const go = Math.min(d, v * dt * clamp(1.2 - Math.abs(da) * 0.9, 0.05, 1));
-      if (d > 1e-5) {
-        p.x += (dx / d) * go;
-        p.z += (dz / d) * go;
-      }
-      if (d <= v * dt * 1.5 + 1e-4) {
+      p.x += _u.x * go;
+      p.z += _u.z * go;
+      // 仲間にふさがれて着けないときは、そこで止まる（回り道のあいだは、遠ざかることもあるので、しばらく待つ）
+      if (d < this.saki.tikai - this.take * 0.01) {
+        this.saki.tikai = d;
+        this.saki.machi = 0;
+      } else this.saki.machi += dt;
+      if (d <= v * dt * 1.5 + 1e-4 || this.saki.machi > 4) {
         this.saki = null;
         this.tsuita = true;
         this.tatsu(0.3);
@@ -831,32 +870,59 @@ export class Mitama {
     this.sugataW += (this.sugataTo - this.sugataW) * (1 - Math.exp(-dt * 9));
     if (this.sugataW < 0.004 || !this.sugata) {
       if (!this.sugataTo) this.sugata = null;
+      this.ude = null;
       return;
     }
     this.ne.getWorldQuaternion(_pq);
     const q = this._bq || (this._bq = new Q4());
     q.copy(_pq);
-    // 振は拍から決まる。腕は少し遅れてついてくるので、そのぶん先の拍を見る
     const f = FURI[this.sugata],
-      S = f ? f(this.haku(), this.hito.fude) : SUGATA[this.sugata];
-    if (f || this.ude) {
-      if (!this.ude) this.ude = {};
-      const k = 1 - Math.exp(-dt * 13);
-      for (const [b, , d] of S) {
-        const v = this.ude[b];
-        if (!v) this.ude[b] = [...d];
-        else for (let i = 0; i < 3; i++) v[i] += (d[i] - v[i]) * k;
+      S = f ? f(this.haku(), this.hito.fude, this) : SUGATA[this.sugata];
+    // 腕の、いまの向き（骨の名 → {c: 子の骨, d: 向き, w: 効かせる度合い, s: 拍についていく先, mae: 形が替わる前}）。決め姿も振も、いまの向きから回っていく
+    const U = this.ude || (this.ude = {}),
+      hajime = !Object.keys(U).length; // 立ち姿から（効かせる度合いは sugataW が受け持つ）
+    if (this.udeNa !== this.sugata) {
+      this.udeNa = this.sugata;
+      this.udeT = 0;
+      let k = hajime ? 0 : 0.6;
+      for (const b in U) {
+        U[b].mae = {d: [...U[b].d], w: U[b].w};
+        U[b].s = null;
       }
-      if (!f && !this.byou) this.ude = null;
+      for (const [b, , d] of S) if (U[b]) k = Math.max(k, _a.fromArray(U[b].d).angleTo(_b.fromArray(d)) / Math.PI);
+      this.udeL = 0.24 + 0.16 * k; // 大きく替わる腕ほど、すこし長くかける
     }
+    this.udeT += dt;
+    const kk = 1 - Math.exp(-dt * (FURI_HAYASA[this.sugata] || 13)),
+      u = ease(clamp(this.udeT / this.udeL, 0, 1)),
+      nai = new Set(Object.keys(U));
     for (const [b, c, d] of S) {
-      const cb = this.H[c] || this.H[c.replace('Middle1', 'Index1')];
-      let dd = this.ude ? this.ude[b] || d : d;
-      if (this.furi && b === 'RightForeArm') {
-        const k = Math.sin(this.t * 9.5) * 0.42;
-        dd = [d[0] + k, d[1], d[2]];
+      nai.delete(b);
+      // 前の姿で使っていなかった腕（挙手の左など）は、立ち姿から連れてくる
+      const v = U[b] || (U[b] = {c, d: [...d], w: hajime ? 1 : 0, mae: hajime ? null : {d: [...d], w: 0}});
+      let saki = d;
+      if (f) {
+        // 振は拍から決まる。腕は少し遅れてついてくるので、そのぶん先の拍を見る
+        saki = v.s || (v.s = [...d]);
+        for (let i = 0; i < 3; i++) saki[i] += (d[i] - saki[i]) * kk;
       }
-      mukeru(this.H[b], cb, dd, this.sugataW, q);
+      if (!v.mae) v.d = [...saki];
+      else {
+        magaru(v.mae.d, saki, u, v.d);
+        v.w = v.mae.w + (1 - v.mae.w) * u;
+        if (u >= 1) v.mae = null;
+      }
+    }
+    // 次の形で使わない腕は、立ち姿へほどいていく
+    for (const b of nai) {
+      U[b].w = (U[b].mae ? U[b].mae.w : 1) * (1 - u);
+      if (U[b].w < 0.004) delete U[b];
+    }
+    for (const b in U) {
+      const {c, d, w} = U[b],
+        cb = this.H[c] || this.H[c.replace('Middle1', 'Index1')],
+        dd = this.furi && b === 'RightForeArm' ? [d[0] + Math.sin(this.t * 9.5) * 0.42, d[1], d[2]] : d;
+      mukeru(this.H[b], cb, dd, this.sugataW * w, q);
     }
   }
 

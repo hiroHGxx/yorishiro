@@ -25,12 +25,13 @@ export const HEYA = [
     na: '月見の縁側',
     f: 'bg_sayo_osonae_v2',
     hor: 0.3,
-    ashi: [0.5, 0.83],
+    ashi: [0.43, 0.84], // 団子の皿と菓子の籠の、あいだの床
     ok: 0.36,
     l: 0.74,
     iro: [0.98, 0.96, 1.08],
     kg: -60,
     hiro: 1.5,
+    zure: [-0.2, 0.4], // 並ぶと右の一人が籠に入るので、手前へ
   },
   {
     id: 'kawabe',
@@ -191,8 +192,28 @@ export class Heya {
     this.kx = this.ky = 0;
     this.take = 0.2;
     this.ashiXTo = this.ashiX = 0.5;
+    this.migiTo = this.migi = 1; // 右の板に隠れずに見えている幅（画面の幅を 1 とする）
+    this.ashiShita = 0.92; // 舞で寄るときも、足もとはここより下げない（画面の高さを 1 とする）
+    this.bk = 0;
     this.hikiTo = this.hiki = 1; // 三人並んで板の横に収まらないとき、御霊だけをすこし引いて見せる（倍）
-    this.seiTo = this.sei = 1; // 見ている御霊の、いまの頭の高さ（立ち姿を 1 とする。腰をおろすと下がる）
+    this.seiTo = this.sei = 1; // 見ている御霊の、いまの頭の高さ（take の丈の立ち姿を 1 とする。腰をおろすと下がり、小さな画面で丈を縮めた分も下がる）
+    this.atamaUe = 0.1; // 寄ったとき、頭の先より上に残す所（画面の高さを 1 とする）
+    this.kaoShita = 0.86; // 寄ったとき、顎をここより下げない（画面の高さを 1 とする）。顔が収まらないほど寄ったら、頭の上は切れてよい
+    this.kao = 0.2; // 顔の丈（頭の先から顎まで。寄らない大きさで、画面の高さを 1 とする）
+    this.ita = 0; // 板の上に立たせる度合い（0〜1）
+    this.itaMe = null; // 板が出ているあいだの目あて（px）。ita: 足もとを置く所／kuu: 頭の先より上に残す所／ue・ashi: いちばん高い頭の先と、いちばん手前の足もとの、立つ所からの高さ（引きも寄りもしない大きさで）
+    this._im = {ita: 0, kuu: 0, ue: 0, ashi: 0};
+    this.kagiri = 9; // 寄りの限り。板が出ているあいだは、板の上に顔が収まる倍まで
+    this.yk = 0;
+    this._saki = new THREE.PerspectiveCamera();
+  }
+  // 落ち着いた先のカメラ（寄らず、板の開け閉めも終わった形）。並ぶ所は、動いている途中の姿でなく、こちらで測る
+  saki() {
+    const ima = {...this};
+    Object.assign(this, {ashiX: this.ashiXTo, migi: this.migiTo, hiki: 1, yori: 1, butai: 0, bk: 0, gx: 0, gy: 0, mx: 0, mz: 0});
+    this.update(0, this._saki, true);
+    Object.assign(this, ima);
+    return this._saki;
   }
   async iru(h) {
     const e = await eYomu(h);
@@ -219,29 +240,36 @@ export class Heya {
     this.ky = clamp(y, -1, 1);
   }
   update(dt, cam, reduced) {
-    // 足もとを画面のどこに見せるか（板が出ているあいだは、板をよける）
+    // 足もとを画面のどこに見せるか
     const ay = this.ashiYTo || 0.8,
       ka = 1 - Math.exp(-dt * 9);
     this.ashiY = this.ashiY ? this.ashiY + (ay - this.ashiY) * ka : ay;
     this.ashiX += (this.ashiXTo - this.ashiX) * ka;
     this.hiki += (this.hikiTo - this.hiki) * ka;
+    this.migi += (this.migiTo - this.migi) * ka;
+    const im = this._im;
+    for (const q in this.itaMe || {}) im[q] = this.ita < 0.01 ? this.itaMe[q] : im[q] + (this.itaMe[q] - im[q]) * ka;
+    this.ita += ((this.itaMe ? 1 : 0) - this.ita) * ka;
     const yoko = 0.5 - this.ashiX;
     const h = this.ima,
       k = 1 - Math.exp(-dt * 7);
     // 舞のあいだは、ゆっくり寄ったり引いたりする（butai=寄り先。指で寄せたら任せる）
     if (this.butai) {
-      this.bv = (this.bv || 0) + ((this.butai - this.yori) * 1.7 - (this.bv || 0) * 2.6) * dt;
+      this.bv = (this.bv || 0) + ((Math.min(this.butai, this.kagiri) - this.yori) * 1.7 - (this.bv || 0) * 2.6) * dt;
       this.yori += this.bv * dt;
       this.yoriTo = this.yori;
     } else {
       this.bv = 0;
-      this.yori += (this.yoriTo - this.yori) * k;
+      this.yori += (Math.min(this.yoriTo, this.kagiri) - this.yori) * k;
     }
+    this.bk += ((this.butai ? 1 : 0) - this.bk) * k;
     this.gx = (this.gx || 0) + ((reduced ? 0 : this.kx) - (this.gx || 0)) * (1 - Math.exp(-dt * 4));
     this.gy = (this.gy || 0) + ((reduced ? 0 : this.ky) - (this.gy || 0)) * (1 - Math.exp(-dt * 4));
     const w = this.ba.w,
       H = this.ba.h,
-      as = w / H;
+      as = w / H,
+      bai = this.yori / this.hiki,
+      fi = Math.max(im.ita + im.ashi * bai, im.ue * bai + im.kuu) / H; // 板の上での足もと。いまの大きさから毎回出すので、寄りが動いているあいだも、頭の先はふらつかない
     // 絵のどれだけが画面に出るか（窓の幅と高さ）。足もとが下の操作帯に隠れないよう、足りないぶんは絵の下へはみ出して暗く溶かす
     let kh = 1,
       kw = 1,
@@ -255,8 +283,8 @@ export class Heya {
         kw *= k2;
       }
       this.kh = kh;
-      // 板のぶん横へずらすとき、絵の端が出ないよう、足りないぶんだけ絵を広げる（御霊の見える大きさは変えない）
-      const tarinu = Math.max((kw * (1 - this.ashiX)) / (1 - h.ashi[0]), (kw * this.ashiX) / h.ashi[0]) - 1;
+      // 板のぶん横へずらすとき、板に隠れない所に絵の端が出ないよう、足りないぶんだけ絵を広げる（御霊の見える大きさは変えない）
+      const tarinu = Math.max((kw * (this.migi - this.ashiX)) / (1 - h.ashi[0]), (kw * this.ashiX) / h.ashi[0]) - 1;
       haba += clamp(tarinu, 0, 0.32) * clamp(Math.abs(yoko) / 0.1, 0, 1);
     }
     // カメラの位置: 絵の画角・地平線・足もとから、傾き muku・高さ hi・奥行き oku を出す
@@ -272,6 +300,7 @@ export class Heya {
     this.mx = (this.mx || 0) + ((mt ? mt.x : 0) - (this.mx || 0)) * k;
     this.mz = (this.mz || 0) + ((mt ? mt.z : 0) - (this.mz || 0)) * k;
     this.sei += (this.seiTo - this.sei) * k;
+    this.yk = yk;
     // 絵のどこが画面に出ているか（窓の左上）
     const y = yu * haba;
     let x0 = 0,
@@ -279,7 +308,7 @@ export class Heya {
     this.hamidashi = 0;
     if (this.aspE) {
       const fy = this.ashiY,
-        shitaM = 1.2 + Math.max(0, 0.8 - fy) * 1.4,
+        shitaM = 1.2 + Math.max(0, 0.8 - fy - (fi - fy) * this.ita) * 1.4,
         zf = hi * Math.sin(muku) + (oku - this.mz) * Math.cos(muku),
         yf = -hi * Math.cos(muku) + (oku - this.mz) * Math.sin(muku),
         ax = h.ashi[0] + (this.mx / zf / (2 * TF * this.aspE)) * yk,
@@ -287,19 +316,23 @@ export class Heya {
       kh /= y;
       kw /= y;
       const nozo = 0.5 + (fy - 0.5) * (1 - 0.35 * clamp(yu - 1, 0, 1)); // 寄ると、足もとは少し真ん中へ
-      x0 = clamp(ax - kw * this.ashiX + 0.012 * this.gx, 0, 1 - kw);
-      y0 = clamp(ay2 - (h.ok / haba / this.hiki) * 0.5 * this.sei * yk - nozo * kh - (yk ? 0 : 0.008 * this.gy), 0, Math.max(0, shitaM - kh));
+      x0 = clamp(ax - kw * this.ashiX + 0.012 * this.gx, 0, Math.max(0, 1 - kw * this.migi)); // 板に隠れる所は、絵の右の端より先まで出てよい
+      const mi = (h.ok / haba / this.hiki) * this.sei; // 体の丈（絵の高さを 1 とする）
+      y0 = ay2 - mi * 0.5 * yk - nozo * kh;
+      const atama = Math.min(this.atamaUe, this.kaoShita - this.kao * bai);
+      y0 -= Math.max(0, y0 - (ay2 - mi * 1.06 - atama * kh)) * yk * (1 - this.bk); // 大きく寄っても、顔は画面の中に
+      y0 += Math.max(0, ay2 - this.ashiShita * kh - y0) * this.bk;
+      y0 += (ay2 - fi * kh - y0) * this.ita; // 板が出ているあいだは、足もとで決める
+      y0 = clamp(y0 - (yk ? 0 : 0.008 * this.gy), 0, Math.max(0, shitaM - kh));
       this.hamidashi = clamp((y0 + kh - 1) / kh, 0, 0.5);
       this.ba.e.material.uniforms.uKiri.value.set(x0, 1 - y0 - kh, kw, kh);
     }
     // カメラ: 絵の全体に対する向きを作り、画面に出ている窓だけを切り出す
     const yo = this.aspE ? 1 : yu,
       mv = this.aspE ? 0 : yk;
-    // 寄ると、体の真ん中へ下りていく。大きく寄ったときは、頭が画面の上へ切れない高さで止める
-    const hh = Math.max(
-      hi / yo + (1 - 1 / yo) * this.take * 0.45 * this.sei,
-      this.take * 1.05 * this.sei - (oku / yo) * Math.tan(Math.atan(0.66 * TF) - muku) - (1 - yk) * 9
-    );
+    // 寄ると、体の真ん中へ下りていく。大きく寄るほど、頭が画面の上へ切れない高さで止める
+    let hh = hi / yo + (1 - 1 / yo) * this.take * 0.45 * this.sei;
+    hh += Math.max(0, this.take * 1.05 * this.sei - (oku / yo) * Math.tan(Math.atan(0.66 * TF) - muku) - hh) * yk * yk;
     cam.position.set(this.mx * mv, hh, oku / yo + this.mz * mv);
     cam.rotation.set(-muku, 0, 0, 'YXZ');
     const fullW = this.aspE || as,
@@ -314,8 +347,13 @@ export class Heya {
       const sx = (h.ashi[0] - 0.5) * W;
       cam.setViewOffset(W, Hh, x0 * W - sx, y0 * Hh, kw * W, kh * Hh);
     } else {
-      const sx = (0.5 - h.ashi[0] + yoko) * W - 0.008 * this.gx * W;
-      cam.setViewOffset(W, Hh, sx, -0.005 * this.gy * Hh, W, Hh);
+      // 絵の無い宵の間でも、板が出ているあいだは、板の上へ。舞で寄るときは、足もとが下の帯へ落ちない所まで
+      const sx = (0.5 - h.ashi[0] + yoko) * W - 0.008 * this.gx * W,
+        ashi = 0.5 + Math.tan(Math.atan2(hh, oku / yo) - muku) / (2 * TF),
+        mai = Math.max(0, ashi - this.ashiShita) * this.bk,
+        agari = mai + (ashi - fi - mai) * this.ita;
+      cam.setViewOffset(W, Hh, sx, (agari - 0.005 * this.gy) * Hh, W, Hh);
+      this.ba.yoi.material.uniforms.uYuka.value = 0.3 + agari;
     }
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld(true);

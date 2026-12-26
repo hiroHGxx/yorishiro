@@ -3,6 +3,23 @@
 import * as THREE from 'three';
 
 const MINCHO = '"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif';
+// 絵に描く字の書体を取り寄せる。[太さ, 文]… を渡す。みな届いていれば null、まだなら、届いたときに済む約束を返す。
+// 書体は、字の区分けごとに分かれて届く。画面の文字とちがい、絵に描いた字は、あとから届いても描き直されない（写真にも動画にも、そのまま残る）。
+// だから、御霊や歌を迎えるときに先に頼んでおき、それでも間に合わなければ、届いたときに描き直す。
+// document.fonts.check には頼らない。Safari は、頼んだだけでまだ届いていない書体にも「ある」と答える（描いたとたんに取り寄せが始まるので、描き直しに気づけない）
+const KITA = {500: new Set(), 700: new Set(), 800: new Set()}; // 届いたと分かっている字
+export function moji(...l) {
+  const F = document.fonts,
+    mada = l.filter(([w, s]) => s && [...s].some(k => !KITA[w].has(k)));
+  if (!F || !F.load || !mada.length) return null;
+  return Promise.all(
+    mada.map(([w, s]) =>
+      F.load(`${w} 20px "Shippori Mincho B1"`, s).then(() => {
+        for (const k of s) KITA[w].add(k);
+      })
+    )
+  ).catch(() => {});
+}
 
 // 折り返し: 読点や文の切れ目を優先し、語の途中では折らず、行の長さをそろえる
 const ATAMA = '、。，．？！?!…‥）」』】〉》”’ー〜～♪ぁぃぅぇぉっゃゅょァィゥェォッャュョ)';
@@ -106,10 +123,20 @@ export function tateGaki(x, s, cx, ue, f) {
   }
   return y - ue;
 }
+// 仮名ばかりの長い文節が、一列に収まらないとき。語の切れ目でも折る（助詞は、前の語に付けておく）
+const komaka = w =>
+  wakeru(w).reduce((o, k) => {
+    if (o.length && (ATAMA.includes(k[0]) || (k.length === 1 && HIRA.test(k)))) o[o.length - 1] += k;
+    else o.push(k);
+    return o;
+  }, []);
 // 詞の一行を、縦の一〜三列に分ける。もとの空き（　）を優先し、長さをそろえる
 function tateOru(x, s, f, max) {
   if (tateTake(x, s, f) <= max) return [s];
-  const t = s.split(/(?<=　)/).flatMap(w => (tateTake(x, w, f) > max * 0.8 ? katamari(w) : [w])),
+  const t = s
+      .split(/(?<=　)/)
+      .flatMap(w => (tateTake(x, w, f) > max * 0.8 ? katamari(w) : [w]))
+      .flatMap(w => (tateTake(x, w, f) > max ? komaka(w) : [w])),
     n = t.length,
     zen = tateTake(x, s, f),
     retsu = Math.min(3, Math.ceil(zen / max)),
@@ -229,11 +256,25 @@ export class Uwagaki {
     this.k = 3;
   }
   resize(w, h) {
+    const kawaru = w !== this.w || h !== this.h;
     this.w = w;
     this.h = h;
     this.cam.right = w;
     this.cam.top = h;
     this.cam.updateProjectionMatrix();
+    if (!kawaru) return;
+    // 出ている詞と吹き出しは、いまの縦横で組み直す（縦のまま横に倒すと、長い一行が画面の下へはみ出して、写真でも欠ける）
+    for (const i of this.shiI)
+      if (i.ari || i.a > 0.01) {
+        this.shiKaku(i, i.s, i.dai);
+        i.kimeru = true;
+      }
+    for (const f of this.fuki.values())
+      if (f.dasu || f.a > 0.01) {
+        this.fukiKaku(f);
+        f.haji = true; // 置き場は、滑らせずに決め直す
+      }
+    if (this.shiruI && this.shiruI.m.visible) this.shirushi(this.shiruI.na);
   }
 
   // 吹き出しを出す。owner ごとに1つ
@@ -246,7 +287,18 @@ export class Uwagaki {
       this.scene.add(f.o);
       this.fuki.set(owner, f);
     }
-    const x = f.ita.x,
+    f.s = s;
+    this.fukiKaku(f);
+    f.nokori = sec;
+    f.dasu = true;
+    f.t = 0;
+    f.haji = f.a < 0.05;
+    const mada = moji([700, s]);
+    if (mada) mada.then(() => f.s === s && this.fuki.get(owner) === f && this.fukiKaku(f));
+  }
+  fukiKaku(f) {
+    const s = f.s,
+      x = f.ita.x,
       max = Math.min(236, this.w * 0.62),
       fs = 14,
       lh = 23,
@@ -286,11 +338,6 @@ export class Uwagaki {
     f.ita.tex.needsUpdate = true;
     f.bw = W;
     f.bh = H;
-    f.nokori = sec;
-    f.dasu = true;
-    f.t = 0;
-    f.s = s;
-    f.haji = f.a < 0.05;
   }
   // sugu なら、その場で消す（御霊が場から外れると、毎コマの寄せが来なくなるため）
   damaru(owner, sugu) {
@@ -388,8 +435,30 @@ export class Uwagaki {
     }
     this.shiN ^= 1;
     mae.ari = false;
-    const i = this.shiI[this.shiN],
-      x = i.x,
+    const i = this.shiI[this.shiN];
+    i.s = s;
+    i.dai = dai;
+    this.shiKaku(i, s, dai);
+    i.ari = true;
+    i.t = 0;
+    this.gawa(i, mae.hidari);
+    const mada = moji([dai ? 800 : 700, s], [700, dai]);
+    if (mada) mada.then(() => i.s === s && this.shiKaku(i, s, dai));
+  }
+  // 詞を、右と左のうち、頭に掛からないほうへ置く（行が替わるときと、画面の縦横が替わったときだけ決める。同じなら前の側のまま）
+  gawa(i, maeH) {
+    const W = i.bw,
+      H = i.bh,
+      L = this.haba || this.w,
+      y0 = this.ue + 6,
+      xr = Math.min(L - 14, this.migi || L),
+      r = this.kasanari(xr - W, y0, xr, y0 + H),
+      h = this.kasanari(14, y0, 14 + W, y0 + H);
+    i.kimeru = false;
+    i.hidari = i.dai ? false : this.w > this.h ? h < r * 0.35 && r > W * H * 0.12 : maeH ? !(r < h * 0.6) && h <= r + 1 : h < r * 0.6;
+  }
+  shiKaku(i, s, dai) {
+    const x = i.x,
       f = dai ? 23 : 19,
       F = `${dai ? 800 : 700} ${f}px ${MINCHO}`;
     x.setTransform(1, 0, 0, 1, 0, 0);
@@ -438,17 +507,8 @@ export class Uwagaki {
     } // 影を二度重ねて、明るい映像の上でも読めるように
     x.restore();
     i.tex.needsUpdate = true;
-    i.ari = true;
-    i.t = 0;
     i.bw = W;
     i.bh = H;
-    // 右と左のうち、頭に掛からないほうへ置く（行が替わるときだけ決める。同じなら前の側のまま）
-    const L = this.haba || this.w,
-      y0 = this.ue + 6,
-      xr = Math.min(L - 14, this.migi || L),
-      r = this.kasanari(xr - W, y0, xr, y0 + H),
-      h = this.kasanari(14, y0, 14 + W, y0 + H);
-    i.hidari = dai ? false : this.w > this.h ? h < r * 0.35 && r > W * H * 0.12 : mae.hidari ? !(r < h * 0.6) && h <= r + 1 : h < r * 0.6;
   }
   // 四角（画面の px）と、御霊の頭とが重なる広さ。jibun: 数えない頭の横の位置
   kasanari(x0, y0, x1, y1, jibun = -1e9) {
@@ -476,6 +536,7 @@ export class Uwagaki {
   shiUpdate(dt, migi) {
     this.migi = migi;
     for (const i of this.shiI) {
+      if (i.kimeru) this.gawa(i, i.hidari);
       i.t += dt;
       i.a += ((i.ari && i.t > 0.13 ? 1 : 0) - i.a) * (1 - Math.exp(-dt * (i.ari ? 10 : 24)));
       i.m.visible = i.a > 0.01;
@@ -507,14 +568,20 @@ export class Uwagaki {
     }
     const i = (this.shiruI = this.shiruI || new Ita(this.scene)),
       s = fudaSun(namae, 1),
-      k = 12;
-    i.x.setTransform(1, 0, 0, 1, 0, 0);
-    i.size(s.W + k * 2, s.H + k * 2, this.k);
-    fudaEgaku(i.x, namae, k, k, 1);
-    i.tex.needsUpdate = true;
+      k = 12,
+      kaku = () => {
+        i.x.setTransform(1, 0, 0, 1, 0, 0);
+        i.size(s.W + k * 2, s.H + k * 2, this.k);
+        fudaEgaku(i.x, namae, k, k, 1);
+        i.tex.needsUpdate = true;
+      };
+    i.na = namae;
+    kaku();
     i.oku(this.w - 13 - s.W / 2, 13 + s.H / 2);
     i.m.material.uniforms.a.value = 1;
     i.m.visible = true;
+    const mada = fudaMoji(namae);
+    if (mada) mada.then(() => i.na === namae && kaku());
   }
 
   egaku(r) {
@@ -527,6 +594,7 @@ export class Uwagaki {
 // 名入れの札。紺地に金の縦書きで、右から御霊の名・作品の名・よりしろ。地があるので、明るい机の上でも読める
 // 作品の名と「二次創作」は、写しがひとりで出回ったときに、出どころが分かるように入れる（公式の絵と取り違えられないためにも）
 const INSHI = ['月蝕綺譚', '二次創作', 'よりしろ'];
+export const fudaMoji = namae => moji([800, namae.join('')], [700, INSHI.join('')]);
 const fudaSun = (namae, u) => {
   const f = 15.5 * u,
     st = f * 1.14,

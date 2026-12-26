@@ -96,6 +96,8 @@ export class Kamera {
     });
     this.naiTan = false; // 傾きを読めない端末だとわかっているか（一度でも届いたら取り消す）
     this.naiMae = null; // 前に描いたとき、画面に留めていたか
+    this.todoki = false; // 画面に留めているあいだに傾きが届き、礎を組み直して、最初の答えを待っているか
+    this.eMama = false; // 端末を持ち替えても、映像の縦横（または画面の向き）だけは替わらない端末か
     const g = new THREE.PlaneGeometry(2, 2);
     this.ko = {scene: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)};
     this.koZai = new THREE.ShaderMaterial({
@@ -188,6 +190,7 @@ export class Kamera {
         return 'nai';
       }
       await machi(500);
+      if (ban !== this.ban) return 'yame'; // 待つあいだにやめていたら、もう頼まない
       i++;
     }
     this.jotai = 'yameta';
@@ -246,7 +249,7 @@ export class Kamera {
     this.ban = (this.ban || 0) + 1;
     this.aita = false;
     this.jotai = 'yameta';
-    this.katamuku = false;
+    this.katamuku = this.todoki = false;
     this.naiMae = null;
     removeEventListener('deviceorientation', this._sensor);
     if (this.cb && this.v.cancelVideoFrameCallback) this.v.cancelVideoFrameCallback(this.cb);
@@ -270,6 +273,7 @@ export class Kamera {
       (e.timeStamp > 1e6 && e.timeStamp < performance.now() + 1e5) || (e.timeStamp > 0 && Math.abs(e.timeStamp - performance.now()) < 1e4)
         ? e.timeStamp
         : performance.now();
+    const osoi = !this.katamuku && this.naiMae && this.ishizue; // 画面に留めて描いていたところへ、遅れて届いた
     this.katamuku = true;
     this.naiTan = false;
     const m = gamenMuki(),
@@ -280,7 +284,11 @@ export class Kamera {
     }
     this.tame.push([t, k]);
     if (this.tame.length > 20) this.tame.shift();
-    if (this.ishizue) this.ishizue.pushOrientation(t, k);
+    if (osoi) {
+      // 傾きを知らずに追っていた世界は、鉛直から外れている。はじめから組み直し、最初の答えが出てから、机に留める描き方へ移る
+      this.todoki = true;
+      this._kumu();
+    } else if (this.ishizue) this.ishizue.pushOrientation(t, k);
   }
 
   // 映像のコマだけが止まっていないかを見張る（画面を描くたびに呼ぶ）。電話や Siri に割り込まれたとき、iPhone のカメラは
@@ -395,13 +403,19 @@ export class Kamera {
     if (this.yomi && ima - this.yomiT < 1500) return; // 前のコマを読み終えるまでは飛ばす（土台が落ちると、読み終わりの返事が来ないことがある）
     const muki = gamenMuki();
     if (w !== this.vw || h !== this.vh || muki !== this.muki || !this.ishizue) {
-      // 端末の持ち替えでは、映像の縦横と画面の向きが別々の時刻に替わる。どちらも落ち着いてから組み直す
+      // 端末の持ち替えでは、映像の縦横と画面の向きが、別々の時刻に替わる。どちらも落ち着いてから、一度だけ組み直す
+      // （先に片方だけで組むと、もう片方が替わったときに、また組むことになって、そのたびに御霊が少しずれる）
       const k = `${w}/${h}/${muki}`;
       if (k !== this.kawariK) {
         this.kawariK = k;
-        this.kawariT = performance.now();
+        this.kawariT = ima;
       }
-      if (this.ishizue && performance.now() - this.kawariT < 260) return;
+      if (this.ishizue) {
+        const g = (muki - this.muki) % 180 !== 0, // 画面の縦横が入れ替わった
+          e = w > h !== this.vw > this.vh; // 映像の縦横が入れ替わった
+        if (ima - this.kawariT < (g !== e && !this.eMama ? 1000 : 260)) return;
+        if (g || e) this.eMama = g !== e; // 待っても片方しか替わらなかった端末では、次からは待たない
+      }
       this.muki = muki;
       this._junbi(w, h);
     }
@@ -495,6 +509,7 @@ export class Kamera {
     this.pos.fromArray(k.position);
     this.q.fromArray(k.quaternion);
     if (this.jotai === 'otte') this.takasa = this.pos.y;
+    if (this.todoki) this.todoki = this.naiMae = false; // 見え方の引き継ぎは、下の一度だけ
     if (this.kawari) {
       const m = this.kawari;
       this.kawari = null;
@@ -531,7 +546,7 @@ export class Kamera {
   // 傾きを読めない端末か（ひらいてから、まだ一度も届かない）。届いていた知らせが途中で黙っても、読めないとはみなさない。
   // Android の Chrome は 0.1度より小さい動きを知らせてこないので、台に置いて撮ると黙る。そのあいだ礎は、見た目だけで追いつづける
   get sensorNai() {
-    return this.aita && !this.katamuku && (this.naiTan || performance.now() - this.t0 > 1500);
+    return this.aita && (this.todoki || (!this.katamuku && (this.naiTan || performance.now() - this.t0 > 1500)));
   }
   // 画面に出ている見え方の、カメラの位置と向き（傾きを読めないあいだは、決まった見下ろし方）
   mie() {
@@ -562,7 +577,7 @@ export class Kamera {
     // 机に留めるのと、画面に留めるのとが替わった（待っても傾きが届かない・遅れて届きはじめた）。並びを、いままでの見え方から引き継ぐ
     if (this.naiMae !== null && nai !== this.naiMae && this.utsutta) this.utsutta({p: cam.position.clone(), q: cam.quaternion.clone()});
     this.naiMae = nai;
-    if (nai) this.naiTan = true;
+    if (nai && !this.katamuku) this.naiTan = true;
     cam.position.copy(nai ? TOME.p : this.pos);
     cam.quaternion.copy(nai ? TOME.q : this.q);
     cam.updateMatrixWorld(true);

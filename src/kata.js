@@ -29,6 +29,53 @@ export function mukeru(b, c, dir, w, bodyQ) {
   b.quaternion.copy(_pq.invert().multiply(_i.multiply(_w)));
   b.updateWorldMatrix(false, true);
 }
+// 向き a から b へ、u だけ回したところ（近いほうの弧で）
+export function magaru(a, b, u, out) {
+  _c.fromArray(a).normalize();
+  _d.fromArray(b).normalize();
+  _q.setFromUnitVectors(_c, _d);
+  _c.applyQuaternion(_i.identity().slerp(_q, u)).toArray(out);
+}
+
+// 両手を、胸の前でちょうど合わせる腕の向き。腕の長さと肩の幅は御霊ごとに違うので、いまの肩の位置から、ひじの曲げを解く
+// 返すのは [右, 左]。それぞれ [上腕, 前腕, 手] で、x は体の外側を正とする（ude と同じ）
+const TE_UE = [-0.1, 0.86, 0.5];
+function awase(m) {
+  const H = m.H,
+    ichi = b => new Vector3().setFromMatrixPosition(b.matrixWorld),
+    q = new Quaternion();
+  m.ne.getWorldQuaternion(q).invert();
+  const kata = ['Right', 'Left'].map(n => {
+      const g = H[n + 'HandMiddle1'] || H[n + 'HandIndex1'],
+        [a, b, c, d] = [H[n + 'Arm'], H[n + 'ForeArm'], H[n + 'Hand'], g].map(b => (b ? ichi(b) : null));
+      return {a: a.clone().applyQuaternion(q), l1: a.distanceTo(b), l2: b.distanceTo(c), l3: d ? c.distanceTo(d) : 0};
+    }),
+    naka = kata[0].a.clone().add(kata[1].a).multiplyScalar(0.5);
+  return kata.map(({a, l1, l2, l3}, i) => {
+    const s = i ? L : R,
+      l = l1 + l2,
+      te = new Vector3(TE_UE[0] * s, TE_UE[1], TE_UE[2]).normalize();
+    // 手首の行き先。高さは肩のすこし下、前へは、ひじがほどよく曲がる所まで
+    const w = new Vector3(naka.x + s * 0.022 * m.s, naka.y - 0.12 * l, naka.z).addScaledVector(te, -l3);
+    const yoko = Math.hypot(w.x - a.x, w.y - a.y);
+    w.z = a.z + Math.max(0.42 * l, Math.sqrt(Math.max(0, (0.84 * l) ** 2 - yoko * yoko)));
+    const e = w.clone().sub(a),
+      d = Math.min(e.length(), 0.985 * l);
+    e.normalize();
+    const t = (l1 * l1 - l2 * l2 + d * d) / (2 * d),
+      p = new Vector3(s, -0.75, -0.1);
+    p.addScaledVector(e, -p.dot(e)).normalize();
+    const hiji = e
+        .clone()
+        .multiplyScalar(t)
+        .addScaledVector(p, Math.sqrt(Math.max(0, l1 * l1 - t * t))),
+      mae = e.clone().multiplyScalar(d).sub(hiji);
+    return [hiji, mae, te].map(v => {
+      v.normalize();
+      return [v.x * s, v.y, v.z];
+    });
+  });
+}
 
 // 決め姿: [骨, 子, 向き] の並び。左右は本人から見た左右（+X が本人の左）
 const R = -1,
@@ -75,6 +122,11 @@ const KOSHI = [
     [0.6, 0.78, 0.26],
     [0.5, 0.86, 0.2],
   ],
+  HIRAKI = [
+    [0.8, -0.16, 0.58],
+    [0.36, 0.56, 0.74],
+    [0.26, 0.9, 0.35],
+  ],
   SAGE = [
     [0.62, -0.62, 0.28],
     [0.66, -0.5, 0.5],
@@ -106,15 +158,12 @@ export const FURI = {
       };
     return ryoude(t(-1), t(1));
   },
-  // 手拍子（二拍めと四拍め）
-  byoushi: b => {
-    const o = Math.pow(Math.abs(cos((PI * b) / 2)), 0.7),
-      t = [
-        maze([0.34, -0.5, 0.8], [0.8, -0.16, 0.58], o),
-        maze([-0.98, 0.3, 0.34], [0.36, 0.56, 0.74], o),
-        maze([-0.55, 0.8, 0.3], [0.26, 0.9, 0.35], o),
-      ];
-    return ryoude(t, t);
+  // 手拍子（二拍めと四拍め）。大きな筆を握る御霊は、筆を外に掲げたまま、空いた手だけで拍を取る
+  byoushi: (b, fude, m) => {
+    const o = Math.min(1, Math.max(0, (Math.pow(Math.abs(cos((PI * b) / 2)), 0.7) - 0.26) / 0.74)), // 合わせた形で、ほんの少し止まる（腕は遅れてついてくるので、止まらないと届ききらない）
+      [r, l] = awase(m).map((t, i) => t.map((v, j) => maze(v, HIRAKI[j], fude ? (i ? 0.3 + o * 0.7 : 1) : o)));
+    if (fude) r.forEach(v => (v[1] += 0.12 * cos(PI * b)));
+    return ryoude(r, l);
   },
   // 月をさす（四拍ごとに左右を替える）
   tsuki: b => {
@@ -158,6 +207,9 @@ export const FURI = {
     return ryoude(t(0), t(2));
   },
 };
+
+// 腕が拍についてくる速さ（書いてないものは 13）
+export const FURI_HAYASA = {byoushi: 22};
 
 // 振のあいだの、体のひねり
 export const HINERI = {

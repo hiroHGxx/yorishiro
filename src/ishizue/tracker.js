@@ -285,9 +285,16 @@ export class Tracker {
     this.nOk0 = 0;
     return true;
   }
-  /** 地図だけを捨てて、いまの姿勢・錨のまま張り直す。面が見えていなければ何もしない(false) */
+  /** 地図に生きている点の数 */
+  alive() {
+    let n = 0;
+    for (let p = 0; p < this.nP; p++) n += this.pAlive[p] ? 1 : 0;
+    return n;
+  }
+  /** 地図だけを捨てて、いまの姿勢・錨のまま張り直す。面が見えていない・模様が足りないときは、何もしない(false)。
+   *  空の地図にすると、元の所を映しても照らし合わせる相手がなく、二度と戻れない */
   restart() {
-    if (!(this.R[5] < -0.12)) return false;
+    if (!(this.R[5] < -0.12) || this.corners() < 12) return false;
     this.pAlive.fill(0);
     this.kUsed.fill(0);
     this.oOk.fill(0);
@@ -1089,7 +1096,7 @@ export class Tracker {
     this.gFrac = nc ? Wi / W : 0;
     this.gCov = a ? b / a : 0;
     this.gT = nc ? Wt / W : 0;
-    this.gW = W;
+    this.gW = W; // このコマの残りの計算では、重力の綱（prior）の重みも、この値になる。別々の値に分けても、実写62本×3通りで良くはならなかったので、このままにしている
   }
 
   /** うまくいったコマの後始末: 点の成績、ずれの記録 */
@@ -1899,8 +1906,25 @@ export class Tracker {
     return b;
   }
   addPoints(k, first) {
-    const P = this.kP[k],
-      dc = this.dcell * 0.5,
+    this.scan(this.kP[k], (u, v, str, co) => this.plant(k, first, u, v, str, co));
+  }
+  /** いまの絵で、面の上に植えられる点の数（地図には触らない） */
+  corners() {
+    let n = 0;
+    this.docc.fill(0);
+    this.scan(this.lastPyr, (u, v) => {
+      if (this.ground(this.R, this.C, (u - this.cx) / this.f, (v - this.cy) / this.f)) n++;
+    });
+    return n;
+  }
+  /** 向き (a,b,1) は、面の上にありうるか */
+  ground(R, C, a, b) {
+    const dy = R[3] * a + R[4] * b + R[5];
+    return !(dy / Math.sqrt(a * a + b * b + 1) > -0.12 || -C[1] / dy > 9 * this.H);
+  }
+  /** 絵 P の、まだ点の無い升（docc）から、植える所を選んで put(u, v, 強さ, 粗い段か) に渡す */
+  scan(P, put) {
+    const dc = this.dcell * 0.5,
       o = this._o4,
       dw = this.dw,
       dh = this.dh;
@@ -1929,7 +1953,7 @@ export class Tracker {
         )
           continue;
         this.docc[gy * dw + gx] = 1;
-        this.plant(k, first, o[0] * 2 + 0.5, o[1] * 2 + 0.5, Math.min(1, Math.sqrt(o[2]) / 150), 0);
+        put(o[0] * 2 + 0.5, o[1] * 2 + 0.5, Math.min(1, Math.sqrt(o[2]) / 150), 0);
       }
     // 角の見つからなかった所（2×2升）には、粗い段の点を植える
     const dq = this.dcell * 0.25;
@@ -1959,7 +1983,7 @@ export class Tracker {
           )
         )
           continue;
-        this.plant(k, first, o[0] * 4 + 1.5, o[1] * 4 + 1.5, Math.min(0.3, Math.sqrt(o[2]) / 150), 1);
+        put(o[0] * 4 + 1.5, o[1] * 4 + 1.5, Math.min(0.3, Math.sqrt(o[2]) / 150), 1);
       }
   }
   /** 鍵コマ k の画素 (u,v) に点を植える */
@@ -1971,10 +1995,10 @@ export class Tracker {
     // 面に当たらない向きの点は、とりあえず錨より少し遠くに
     const r0 = 1 / (1.3 * Math.hypot(this.pivot[0] - C[0], C[1], this.pivot[2] - C[2]) + 1e-3);
     const dy = R[3] * a + R[4] * b + R[5],
-      L = Math.sqrt(a * a + b * b + 1);
-    const elig = !(dy / L > -0.12 || -C[1] / dy > 9 * this.H); // 面の上にありうる向きか
+      elig = this.ground(R, C, a, b); // 面の上にありうる向きか
     const p = this.newSlot();
     if (p < 0) return;
+    for (let m = 0; m < this.nM; m++) if (this.cP[m] === p) this.cSt[m] = this.cIn[m] = 0; // 使い回した番号に、前の点の観測を残さない（このコマの残りの計算が、別の点として使ってしまう）
     // まわりの点の札から: 面の点ばかりなら面、自由な点ばかりならその奥行きから始める
     let wP = 0,
       wF = 0,

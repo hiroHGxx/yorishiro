@@ -169,8 +169,10 @@ export class Ishizue {
   first(t) {
     const T = this.trk;
     this.plumb = this.sensor.ok;
-    if (T.start()) this.out.status = 'tracking';
-    else {
+    if (T.start()) {
+      this.mark(t); // 次のコマで見失っても、ここへ戻れるように
+      this.out.status = 'tracking';
+    } else {
       T.R.set(T.Rp);
       T.C[0] = 0;
       T.C[1] = this.cameraHeight;
@@ -385,8 +387,8 @@ export class Ishizue {
       if (sec < 0.15) T.C[i] += T.V[i] * Math.min(T.dt, 0.05);
     }
     this.out.status = sec > LOST_SEC ? 'lost' : 'limited';
-    // 立ち上げの前に見失って戻れない: 失うもの（地図）が無いので張り直す
-    if (!T.booted && !T.hasPivot && sec > 1.5 && T.restart()) {
+    // 立ち上げの前に見失って戻れない: 失うもの（地図）が無いので張り直す。錨を打ったあとでも、点が残っていないなら、待っても戻れない
+    if (sec > 1.5 && ((!T.booted && !T.hasPivot) || T.alive() < 8) && T.restart()) {
       this.clear();
       this.keep(t);
       this.out.status = 'limited';

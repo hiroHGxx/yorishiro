@@ -46,6 +46,7 @@ const UNLIT_MIX = 0.5; // 光を受けない材質を、自発光へ逃がす割
 const UNLIT_ROUND = 0.2; // 光を受けない材質の法線を決める、仮の丸みの半径（背丈との比）
 const GAP = 1e-4; // 目に見えない隙間（背丈との比。20cm なら 0.02mm）。重なった薄い膜どうしと、面の表と裏をこれだけ離す
 const LAY = 0.012; // 床より下へ出る所を寝かせる厚み（背丈との比。20cm なら 2.4mm）
+const LIFT_MAX = 0.1; // 動きの途中で沈む足を床に乗せるために、体を持ち上げてよい高さの上限（背丈との比）
 const HOLD_ANGLE = 10; // RealityKit が作り直した法線が、書いた法線からこの角度（度）より離れる点が、
 const HOLD_SHARE = 0.05; // この割合以上あるひと続きの面には、法線の支えを入れる（holdNormals）
 const GLOW_MAX = 0.5; // 見え方合わせで、自発光へ回す割合の上限（暗い部屋で浮かないように）
@@ -76,6 +77,7 @@ const PICTURE_MAX = 1536; // 画像テクスチャの 1 辺の上限
  * @param {boolean} [o.keepNormals] true（既定）なら、モデルに書かれた法線（顔や髪の陰の出方）が RealityKit でも保たれるように、
  *                                  見えない三角形を足す（公式モデルで、三角形の数が 1.1〜2.4 倍・中央 1.4 倍になる）。
  *                                  false なら足さず、陰は形どおりに付く。古い端末で動きが重いときの逃げ道にもなる
+ * @param {AbortSignal} [o.signal]  途中でやめるための合図。やめると AbortError で終わる
  * @param {object} [o.info]         渡すと、頂点数・時間などの内訳を書き込む（検査用。info.trace に配列を入れておくと頂点の対応表も残す）
  * @returns {Promise<Blob>} model/vnd.usdz+zip
  */
@@ -91,6 +93,7 @@ export async function toUsdz({
   ground,
   asSeen = true,
   keepNormals = true,
+  signal,
   info = {},
 }) {
   // 数でない丈や、とほうもなく長い動きは、黙って大きなファイルにせず、ここで断る
@@ -100,7 +103,7 @@ export async function toUsdz({
   if (!(fps >= 1 && fps <= 120)) throw new RangeError(`toUsdz: 刻みが使えません（${fps}）`);
   if (clip && !(clip.duration >= 0 && clip.duration <= NAGASA)) throw new RangeError(`toUsdz: 動きが長すぎます（${clip.duration}秒）`);
 
-  const pace = new Pace(onProgress, info);
+  const pace = new Pace(onProgress, info, signal);
 
   try {
     // 画面側で動きが再生中でも崩れないよう、最初の一息（await の前）で状態を写し取る
@@ -113,6 +116,7 @@ export async function toUsdz({
     const motion = await sampleMotion(rig, clip, fps, pace); // 0.05 → 0.20
     const place = await placeModel(parts, rig, motion, {height, modelHeight, yaw, ground}, pace); // → 0.35
     if (place.sunk) layDown(parts, rig, motion, place);
+    await plantFeet(parts, rig, motion, place, pace);
 
     await findSides(parts, pace);
     const look = await bakeLook(parts, asSeen, pace); // → 0.70
@@ -140,9 +144,10 @@ export function restPose(root) {
 
 // 画面を固めないための歩調取り
 class Pace {
-  constructor(onProgress, info) {
+  constructor(onProgress, info, signal) {
     this.cb = onProgress;
     this.info = info;
+    this.signal = signal;
     info.ms = {};
     info.maxSlice = 0;
     this.t0 = this.last = this.lap = performance.now();
@@ -168,6 +173,7 @@ class Pace {
       this.queue.push(r);
       this.ch.port2.postMessage(0);
     });
+    if (this.signal?.aborted) throw new DOMException('aborted', 'AbortError');
     this.last = performance.now();
     if (label) {
       this.lap = this.last;
@@ -574,22 +580,13 @@ async function placeModel(parts, rig, motion, {height, modelHeight, yaw, ground}
   for (const p of parts) spanBox(p, null, p.skin ? _m.multiplyMatrices(frame, p.skin.bind) : nodes[joints[p.rigid].node].m, plain);
   await pace.turn(0.22);
 
-  // 頂点を実際に動かしてみて、最初の姿勢と動き全体の箱を測る
+  // 頂点を実際に動かしてみて、最初の姿勢の箱を測る（動き全体の箱は、床を踏ませてから plantFeet で測る）
   const turn = new Matrix4().makeRotationY(yaw),
-    probe = Math.min(motion.frames, 9),
     first = emptyBox(),
-    box = emptyBox();
-  for (let k = 0; k < probe; k++) {
-    const M = skinMatrices(rig, motion, k ? Math.round((k * motion.steps) / (probe - 1)) : 0, turn);
-    for (const p of parts) {
-      spanBox(p, M, p.skin?.bind, k ? box : first);
-      if (pace.due) await pace.turn(0.22 + (0.13 * k) / probe);
-    }
-  }
-
-  for (let i = 0; i < 3; i++) {
-    box[i] = Math.min(box[i], first[i]);
-    box[i + 3] = Math.max(box[i + 3], first[i + 3]);
+    M = skinMatrices(rig, motion, 0, turn);
+  for (const p of parts) {
+    spanBox(p, M, p.skin?.bind, first);
+    if (pace.due) await pace.turn(0.3);
   }
 
   // 素立ちが実際の姿とかけ離れて大きい・小さいなら、束ねたときの座標系が root と違う。背丈は最初の姿勢で測り、座標系は骨の動きから求め直す
@@ -625,23 +622,32 @@ async function placeModel(parts, rig, motion, {height, modelHeight, yaw, ground}
   const base = space.clone().multiply(frame),
     unit = Math.cbrt(Math.abs(base.determinant()));
 
-  const shift = new Vector3(center[0], floor, center[1]).applyMatrix4(turn);
-  const extent = Float32Array.from(box, (v, i) => (v - shift.getComponent(i % 3)) * scale);
-  if (sunk) extent[1] = 0;
-
-  await pace.turn(0.35, 'place');
-  return {height, tall, scale, unit, yaw, turn, space, base, floor, sunk, center, extent, plain, first, box};
+  await pace.turn(0.32, 'place');
+  return {height, tall, scale, unit, yaw, turn, space, base, floor, sunk, center, extent: null, plain, first};
 }
 
 // 床より下へ出る点を、床のすぐ上へ寝かせる。画面では頂点の計算で寝かせているが（mitama.js の arawaZai）、渡した先ではそれができない。
-// そこで、最初の姿勢で「床の上」に来るように、束ねる前の形のほうを動かしておく:
+// そこで「床の上」に来るように、束ねる前の形のほうを動かしておく:
 //   骨で動かしたあとに足したい縦のずれを、その点の混ぜ行列の逆でくぐらせて、もとの頂点に足す
+// ずれは、動きの中でその点がいちばん下がるときの高さから決める（最初の姿勢だけで決めると、尾や髪が揺れて下がるコマで、また沈む）
 function layDown(parts, rig, motion, {floor, tall}) {
   const s = tall * LAY,
     M = skinMatrices(rig, motion, 0, IDENTITY),
+    probe = Math.min(motion.frames, 13),
+    others = Array.from({length: probe - 1}, (_, k) => skinMatrices(rig, motion, Math.round(((k + 1) * motion.steps) / probe), IDENTITY)),
     done = new Map(), // 同じメッシュの部品は、頂点の並びを分け合っている
     a = new Float64Array(12),
     back = new Matrix3();
+  const heightAt = (p, i, M, v) => {
+    let h = 0;
+    for (let k = 0; k < 4; k++) {
+      const w = p.skin ? p.skin.weight[i * 4 + k] : k ? 0 : 1;
+      if (!w) continue;
+      const o = (p.skin ? p.skin.map[p.skin.index[i * 4 + k]] : p.rigid) * 12;
+      h += w * (M[o + 1] * v.x + M[o + 4] * v.y + M[o + 7] * v.z + M[o + 10]);
+    }
+    return h - floor;
+  };
   for (const p of parts) {
     if (done.has(p.pos)) {
       p.pos = done.get(p.pos);
@@ -662,7 +668,9 @@ function layDown(parts, rig, motion, {floor, tall}) {
 
       _v.fromArray(p.pos, i * 3);
       if (b) _v.applyMatrix4(p.skin.bind);
-      const h = a[1] * _v.x + a[4] * _v.y + a[7] * _v.z + a[10] - floor;
+      let h = a[1] * _v.x + a[4] * _v.y + a[7] * _v.z + a[10] - floor;
+      if (h >= s * 4) continue; // 床から離れている点は、動いても届かない
+      for (const N of others) h = Math.min(h, heightAt(p, i, N, _v));
       if (h >= s) continue;
 
       // 混ぜ行列の逆の、縦の列だけが要る。つぶれた混ざり方の点（逆が大きくなりすぎる）は触らない
@@ -682,6 +690,147 @@ function layDown(parts, rig, motion, {floor, tall}) {
     done.set(p.pos, out);
     p.pos = out;
   }
+}
+
+// 動きの途中で床より沈むコマ（駆け足で踏みこむ足など）は、そのコマだけ体ごと持ち上げて、床を踏ませる。跳んでいるコマには触らない。
+// あわせて、動き全体が収まる箱を測りなおす（受け取る側は、この箱を見て、描くかどうかを決める）。
+// 全部の点を全部のコマで動かすと重いので、とびとびのコマで全部の点を動かして、骨ごとに上下・左右・前後へいちばん張り出す点を選び、
+// 残りのコマは、選んだ点だけで測る
+async function plantFeet(parts, rig, motion, place, pace) {
+  const {floor, tall, turn, center, scale} = place,
+    J = rig.joints.length,
+    P = motion.frames > 24 ? 13 : motion.frames, // 短い動き（駆け足など）は速いので、ぜんぶのコマで選ぶ
+    seen = new Set(),
+    chosen = new Set(),
+    far = new Float32Array(J * 6),
+    who = new Int32Array(J * 6);
+  let total = 0;
+  const bases = parts.map(p => {
+    if (seen.has(p.pos)) return -1; // 同じメッシュの部品は、頂点を分け合っている
+    seen.add(p.pos);
+    total += p.n;
+    return total - p.n;
+  });
+  for (let k = 0; k < P; k++) {
+    const M = skinMatrices(rig, motion, P > 1 ? Math.round((k * (motion.frames - 1)) / (P - 1)) : 0, turn);
+    far.fill(-Infinity);
+    who.fill(-1);
+    for (const [n, p] of parts.entries()) {
+      if (bases[n] < 0) continue;
+      const {pos, rigid} = p,
+        s = p.skin,
+        b = s && !nearMatrix(s.bind, IDENTITY) ? s.bind.elements : null;
+      for (let i = 0; i < p.n; i++) {
+        let x = pos[i * 3],
+          y = pos[i * 3 + 1],
+          z = pos[i * 3 + 2];
+        if (b) {
+          const X = b[0] * x + b[4] * y + b[8] * z + b[12],
+            Y = b[1] * x + b[5] * y + b[9] * z + b[13];
+          z = b[2] * x + b[6] * y + b[10] * z + b[14];
+          x = X;
+          y = Y;
+        }
+        let X = 0,
+          Y = 0,
+          Z = 0,
+          j = rigid,
+          top = 0;
+        for (let c = 0; c < 4; c++) {
+          const w = s ? s.weight[i * 4 + c] : c ? 0 : 1;
+          if (!w) continue;
+          const g = s ? s.map[s.index[i * 4 + c]] : rigid,
+            o = g * 12;
+          if (w > top) {
+            top = w;
+            j = g;
+          }
+          X += w * (M[o] * x + M[o + 3] * y + M[o + 6] * z + M[o + 9]);
+          Y += w * (M[o + 1] * x + M[o + 4] * y + M[o + 7] * z + M[o + 10]);
+          Z += w * (M[o + 2] * x + M[o + 5] * y + M[o + 8] * z + M[o + 11]);
+        }
+        j *= 6;
+        const id = bases[n] + i;
+        if (X > far[j]) ((far[j] = X), (who[j] = id));
+        if (-X > far[j + 1]) ((far[j + 1] = -X), (who[j + 1] = id));
+        if (Y > far[j + 2]) ((far[j + 2] = Y), (who[j + 2] = id));
+        if (-Y > far[j + 3]) ((far[j + 3] = -Y), (who[j + 3] = id));
+        if (Z > far[j + 4]) ((far[j + 4] = Z), (who[j + 4] = id));
+        if (-Z > far[j + 5]) ((far[j + 5] = -Z), (who[j + 5] = id));
+      }
+      if (pace.due) await pace.turn();
+    }
+    for (const i of who) if (i >= 0) chosen.add(i);
+  }
+
+  // 選んだ点を、[位置 3, 骨 4, 重み 4] の並びにする
+  const picked = [...chosen].sort((a, b) => a - b),
+    at = new Float32Array(picked.length * 3),
+    jt = new Int32Array(picked.length * 4),
+    wt = new Float32Array(picked.length * 4);
+  let k = 0;
+  picked.forEach((id, n) => {
+    while (bases[k] < 0 || id >= bases[k] + parts[k].n) k++;
+    const p = parts[k],
+      i = id - bases[k];
+    _v.fromArray(p.pos, i * 3);
+    if (p.skin) _v.applyMatrix4(p.skin.bind);
+    _v.toArray(at, n * 3);
+    for (let c = 0; c < 4; c++) {
+      wt[n * 4 + c] = p.skin ? p.skin.weight[i * 4 + c] : c ? 0 : 1;
+      jt[n * 4 + c] = (p.skin ? p.skin.map[p.skin.index[i * 4 + c]] : p.rigid) * 12;
+    }
+  });
+
+  const box = emptyBox();
+  let most = 0;
+  for (let f = 0; f < motion.frames; f++) {
+    const M = skinMatrices(rig, motion, f, turn),
+      b = emptyBox();
+    for (let n = 0; n < picked.length; n++) {
+      const x = at[n * 3],
+        y = at[n * 3 + 1],
+        z = at[n * 3 + 2];
+      let X = 0,
+        Y = 0,
+        Z = 0;
+      for (let c = 0; c < 4; c++) {
+        const w = wt[n * 4 + c];
+        if (!w) continue;
+        const o = jt[n * 4 + c];
+        X += w * (M[o] * x + M[o + 3] * y + M[o + 6] * z + M[o + 9]);
+        Y += w * (M[o + 1] * x + M[o + 4] * y + M[o + 7] * z + M[o + 10]);
+        Z += w * (M[o + 2] * x + M[o + 5] * y + M[o + 8] * z + M[o + 11]);
+      }
+      if (X < b[0]) b[0] = X;
+      if (Y < b[1]) b[1] = Y;
+      if (Z < b[2]) b[2] = Z;
+      if (X > b[3]) b[3] = X;
+      if (Y > b[4]) b[4] = Y;
+      if (Z > b[5]) b[5] = Z;
+    }
+
+    const lift = Math.min(Math.max(0, floor - b[1]), tall * LIFT_MAX);
+    if (lift) {
+      most = Math.max(most, lift);
+      for (let j = 0; j < J; j++) {
+        motion.world[(f * J + j) * 12 + 10] += lift;
+        if (rig.joints[j].parent < 0) motion.p[(f * J + j) * 3 + 1] += lift;
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      box[i] = Math.min(box[i], b[i] + (i === 1 ? lift : 0));
+      box[i + 3] = Math.max(box[i + 3], b[i + 3] + (i === 1 ? lift : 0));
+    }
+    if (pace.due) await pace.turn();
+  }
+
+  // 選ばなかった点のぶん、横と上は、ほんの少し広めにしておく
+  const shift = new Vector3(center[0], floor, center[1]).applyMatrix4(turn),
+    pad = tall * 0.005;
+  place.extent = Float32Array.from(box, (v, i) => (v - shift.getComponent(i % 3) + (i === 1 ? 0 : i < 3 ? -pad : pad)) * scale);
+  place.lift = most * scale;
+  await pace.turn(0.35, 'plant');
 }
 
 // 頂点を動かす行列 = front × 骨の行列 × バインドの逆行列（コマ f）
@@ -2058,12 +2207,34 @@ async function weldMeshes(parts, look, rig, motion, place, keepNormals, pace, tr
     }
 
     Object.assign(g, points.finish());
-    g.seen = [g.n, corners / 3]; // 支えを足す前の、点と三角形の数
+    dropPinched(g);
+    g.seen = [g.n, g.idx.length / 3]; // 支えを足す前の、点と三角形の数
     if (lift) await holdNormals(g, lift, pace);
   }
 
   await pace.turn(0.8, 'weld');
   return look.groups;
+}
+
+// 近い点をまとめたために、同じ点を二度使うようになった三角形（つぶれて見えない）を除く
+function dropPinched(g) {
+  const {idx, st} = g;
+  let to = 0;
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t],
+      b = idx[t + 1],
+      c = idx[t + 2];
+    if (a === b || b === c || a === c) continue;
+    if (to !== t)
+      for (let k = 0; k < 3; k++) {
+        idx[to + k] = idx[t + k];
+        st[to + k] = st[t + k];
+      }
+    to += 3;
+  }
+  if (to === idx.length) return;
+  g.idx = idx.slice(0, to);
+  g.st = st.slice(0, to);
 }
 
 // ───────────── 法線の支え ─────────────

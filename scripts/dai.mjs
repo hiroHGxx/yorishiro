@@ -9,14 +9,15 @@ export const NE = dirname(dirname(fileURLToPath(import.meta.url)));
 const HIKAE = process.env.KURA_HIKAE || join(NE, '.kura');
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 // okure: 御霊の3Dを遅らせるミリ秒（関数なら、ファイル名ごとに決める。背景にも効く）／dame: 何回目の要求を落とすか（回線の悪い所の真似）
-// nai: このファイルは素材蔵に無い、と答える（公式が差し替えたときの真似）
-export async function kura(p, {okure = 0, dame = null, nai = null} = {}) {
+// nai: このファイルは素材蔵に無い、と答える（公式が差し替えたときの真似）／shotai: 字の書体を、この約束が済むまで待たせる
+export async function kura(p, {okure = 0, dame = null, nai = null, shotai = null} = {}) {
   let kai = 0;
   await p.setRequestInterception(true);
   p.on('request', async q => {
     const u = q.url(),
       m = u.match(/^https:\/\/kura\.vibe\.co\.jp\/(?:model3d|adv\/bg)\/([\w.-]+)$/);
-    if (!m) return q.continue();
+    if (shotai && u.startsWith('https://fonts.gstatic.com/')) await shotai;
+    if (!m) return q.continue().catch(() => {});
     const f = join(HIKAE, m[1]);
     if (nai && nai(m[1])) return q.respond({status: 404, headers: {'access-control-allow-origin': '*'}, body: ''});
     if (typeof okure === 'function') await new Promise(r => setTimeout(r, okure(m[1])));
