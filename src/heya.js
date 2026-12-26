@@ -207,13 +207,28 @@ export class Heya {
     this.yk = 0;
     this._saki = new THREE.PerspectiveCamera();
   }
-  // 落ち着いた先のカメラ（寄らず、板の開け閉めも終わった形）。並ぶ所は、動いている途中の姿でなく、こちらで測る
+  // もとのカメラ（寄らず、板も閉じた形）。立つ所は、動いている途中や板をひらいた姿でなく、こちらで測る（板があるあいだは、カメラのほうが合わせる）
   saki() {
     const ima = {...this};
-    Object.assign(this, {ashiX: this.ashiXTo, migi: this.migiTo, hiki: 1, yori: 1, butai: 0, bk: 0, gx: 0, gy: 0, mx: 0, mz: 0});
+    Object.assign(this, {ashiX: 0.5, migi: 1, hiki: 1, yori: 1, butai: 0, bk: 0, gx: 0, gy: 0, mx: 0, mz: 0, ita: 0, itaMe: null});
     this.update(0, this._saki, true);
     Object.assign(this, ima);
     return this._saki;
+  }
+  // 画面の向きが替わったときは、前の向きの寸法から寄せていかずに、すぐ落ち着かせる
+  sugu() {
+    Object.assign(this, {
+      ashiX: this.ashiXTo,
+      ashiY: this.ashiYTo || this.ashiY,
+      migi: this.migiTo,
+      hiki: this.hikiTo,
+      sei: this.seiTo,
+      ita: this.itaMe ? 1 : 0,
+    });
+    if (this.itaMe) Object.assign(this._im, this.itaMe);
+    this.yori = Math.min(this.butai ? this.yori : this.yoriTo, this.butai || 9, this.kagiri);
+    this.mx = this.mokuteki ? this.mokuteki.x : 0;
+    this.mz = this.mokuteki ? this.mokuteki.z : 0;
   }
   async iru(h) {
     const e = await eYomu(h);
@@ -269,6 +284,7 @@ export class Heya {
       H = this.ba.h,
       as = w / H,
       bai = this.yori / this.hiki,
+      atama = Math.min(this.atamaUe, this.kaoShita - this.kao * bai), // 頭の先を、ここより上へ出さない
       fi = Math.max(im.ita + im.ashi * bai, im.ue * bai + im.kuu) / H; // 板の上での足もと。いまの大きさから毎回出すので、寄りが動いているあいだも、頭の先はふらつかない
     // 絵のどれだけが画面に出るか（窓の幅と高さ）。足もとが下の操作帯に隠れないよう、足りないぶんは絵の下へはみ出して暗く溶かす
     let kh = 1,
@@ -319,9 +335,9 @@ export class Heya {
       x0 = clamp(ax - kw * this.ashiX + 0.012 * this.gx, 0, Math.max(0, 1 - kw * this.migi)); // 板に隠れる所は、絵の右の端より先まで出てよい
       const mi = (h.ok / haba / this.hiki) * this.sei; // 体の丈（絵の高さを 1 とする）
       y0 = ay2 - mi * 0.5 * yk - nozo * kh;
-      const atama = Math.min(this.atamaUe, this.kaoShita - this.kao * bai);
-      y0 -= Math.max(0, y0 - (ay2 - mi * 1.06 - atama * kh)) * yk * (1 - this.bk); // 大きく寄っても、顔は画面の中に
-      y0 += Math.max(0, ay2 - this.ashiShita * kh - y0) * this.bk;
+      const ue = ay2 - mi * 1.06 - atama * kh; // ここより上を切り出すと、頭の先が画面の上へ出る
+      y0 += Math.max(0, Math.min(ay2 - this.ashiShita * kh, ue) - y0) * this.bk; // 舞では足もとも残す。寄りを戻している途中で両方は入らないうちは、頭のほうを残す
+      y0 -= Math.max(0, y0 - ue) * Math.max(yk, this.bk); // 大きく寄っても、顔は画面の中に
       y0 += (ay2 - fi * kh - y0) * this.ita; // 板が出ているあいだは、足もとで決める
       y0 = clamp(y0 - (yk ? 0 : 0.008 * this.gy), 0, Math.max(0, shitaM - kh));
       this.hamidashi = clamp((y0 + kh - 1) / kh, 0, 0.5);
@@ -350,7 +366,8 @@ export class Heya {
       // 絵の無い宵の間でも、板が出ているあいだは、板の上へ。舞で寄るときは、足もとが下の帯へ落ちない所まで
       const sx = (0.5 - h.ashi[0] + yoko) * W - 0.008 * this.gx * W,
         ashi = 0.5 + Math.tan(Math.atan2(hh, oku / yo) - muku) / (2 * TF),
-        mai = Math.max(0, ashi - this.ashiShita) * this.bk,
+        kubi = 0.5 + Math.tan(Math.atan2(hh - this.take * 1.06 * this.sei, oku / yo) - muku) / (2 * TF), // 頭の先
+        mai = clamp(ashi - this.ashiShita, 0, Math.max(0, kubi - atama)) * this.bk,
         agari = mai + (ashi - fi - mai) * this.ita;
       cam.setViewOffset(W, Hh, sx, (agari - 0.005 * this.gy) * Hh, W, Hh);
       this.ba.yoi.material.uniforms.uYuka.value = 0.3 + agari;

@@ -1,7 +1,7 @@
 // 検め — 焼いた index.html を手元の Chrome で開き、ひと通りさわって確かめる（約1分）
 //   node scripts/build.mjs && node scripts/check.mjs           全部
 //   node scripts/check.mjs shiraberu tooshi osoi kotowari naosu iphone nokosu sumi hiroi futari tsukue  えらんで（組を分けて並べると速い）
-// shiraberu: 書類だけの検査／tooshi: 開幕から動画まで／osoi: 遅い回線・途切れる回線／kotowari: 端末の問いかけを断られたとき／naosu: 置き直し・迷ったときの案内・カメラを切られたとき／iphone: iPhone らしい条件（震えない・端末のARがある・遅れる許し・黙って止まる映像・持ち替え・絵の土台が落ちる・調子の控え）／nokosu: 歌を一曲まるごと録る・3:4 の写真・アプリの中の窓・掛け合い・なでる／sumi: めったに重ならない順番と条件（続けて替える・支度の途中で裏へ回る・傾きが途切れる・構えたまま座ったままARへ渡る…）／miekata: 背景の部屋で寄せる・板をひらく・並ぶとき、顔と体が画面に見えているか／hiroi: 画面の大きさ4種／futari: ふたり・三人の吹き出しが隣の頭に掛からない／tsukue: 模擬の机で留まるか（画素で測る）
+// shiraberu: 書類だけの検査／tooshi: 開幕から動画まで／osoi: 遅い回線・途切れる回線／kotowari: 端末の問いかけを断られたとき／naosu: 置き直し・迷ったときの案内・カメラを切られたとき／iphone: iPhone らしい条件（震えない・端末のARがある・遅れる許し・黙って止まる映像・持ち替え・絵の土台が落ちる・調子の控え）／nokosu: 歌を一曲まるごと録る・3:4 の写真・アプリの中の窓・掛け合い・なでる／sumi: めったに重ならない順番と条件（続けて替える・支度の途中で裏へ回る・傾きが途切れる・構えたまま座ったままARへ渡る…）／sanban: 押していた指・歌の頼みの行き先・歩きと持ち替えと板の重なり／miekata: 背景の部屋で寄せる・板をひらく・並ぶとき、顔と体が画面に見えているか／hiroi: 画面の大きさ4種／futari: ふたり・三人の吹き出しが隣の頭に掛からない／tsukue: 模擬の机で留まるか（画素で測る）
 // kura: 公式の素材蔵に、御霊と背景がいまも在るか（網が要る。名を挙げたときだけ動く。公式が3Dを差し替えると住所が変わる）
 import {build} from 'esbuild';
 import puppeteer from 'puppeteer-core';
@@ -2805,6 +2805,637 @@ async function niban() {
   await narabete(sagyou, 'niban');
 }
 
+// ── 三巡目: 押していた指・歌の頼みの行き先・部屋のカメラの、めったに重ならない順番 ──
+// 指を置いたまま待って、離す（naka: そのあいだにすること）
+const nagaosu = async (p, x, y, ms, naka) => {
+    await p.touchscreen.touchStart(x, y);
+    if (naka) await naka();
+    await machi(p, ms);
+    await p.touchscreen.touchEnd();
+    await machi(p, 600);
+  },
+  // 歌の板から、持ち歌でない歌をえらぶ
+  utaE = async (p, ji, dou) => {
+    await p.evaluate(() => document.getElementById('itaS').hidden && document.getElementById('bShigusa').click());
+    await machi(p, 200);
+    await osuJi(p, '#danS button', '歌と舞');
+    await machi(p, 200);
+    await osuJi(p, '#nakaS .te', ji);
+    await machi(p, 250);
+    if (dou) await p.evaluate(d => document.querySelector(`#nakaM .kimeru .${d}`)?.click(), dou);
+  },
+  okure = (na, ms) => ({okure: f => (f.startsWith(na) ? ms : 0)}),
+  // 頭と足もとが画面のどこに見えているかを、毎コマ控える
+  kakitome = p =>
+    p.evaluate(() => {
+      const V = __yori.S.hito[0].ne.position.clone();
+      window.__k = [];
+      (function f() {
+        const c = __yori.ba.cam;
+        if (__yori.ba.w === innerWidth)
+          for (const m of __yori.S.hito) {
+            V.copy(m.ne.position).y += m.teppenHi * m.take;
+            const ue = (0.5 - V.project(c).y * 0.5) * innerHeight,
+              x = (m.atamaPos(V).project(c).x * 0.5 + 0.5) * innerWidth,
+              y = (0.5 - V.y * 0.5) * innerHeight;
+            __k.push({ue, x, y, w: innerWidth});
+          }
+        requestAnimationFrame(f);
+      })();
+    }),
+  atamaHaba = p => p.evaluate(() => __yori.ba.uwa.atama.map(a => [a[0] - a[2] * 1.2, a[0] + a[2] * 1.2].map(Math.round)));
+
+async function sanban() {
+  const muki = async (p, w, h) => {
+      await p.setViewport({width: w, height: h, deviceScaleFactor: 1, isMobile: true, hasTouch: true});
+    },
+    heyaE = async (p, h) => {
+      await p.evaluate(h => __yori.heyaKae(__yori.HEYA_BY[h]), h);
+      await machi(p, 500);
+    },
+    miseteru = p => p.evaluate(() => [!document.getElementById('utsushi').hidden, !!__yori.naka().utsusu, !document.getElementById('fumi').hidden]);
+  const sagyou = [
+    // 録っている指を離さないうちに、上限やカメラの停止で写しが出る。離した指で、録れたものを捨てない
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka'});
+      await tsukueHe(p, {yobu: true});
+      // シャッターの上で、動画の写しの「もどる」にも重なる所を、先に一本録って探しておく
+      const waku = id =>
+        p.evaluate(id => {
+          const r = document.getElementById(id).getBoundingClientRect();
+          return [r.left, r.top, r.right, r.bottom];
+        }, id);
+      const x = await waku('shatta');
+      await nagaosu(p, (x[0] + x[2]) / 2, (x[1] + x[3]) / 2, 1700);
+      await p.waitForFunction(() => __yori.naka().utsusu?.f && document.querySelector('#uE video')?.videoWidth, {timeout: 9000});
+      await machi(p, 400);
+      const y = await waku('uToji');
+      await p.tap('#uToji');
+      await machi(p, 700);
+      const s = [0, 1].map(i => (Math.max(x[i], y[i]) + Math.min(x[i + 2], y[i + 2])) / 2);
+      await nagaosu(p, ...s, 4300, () => p.evaluate(() => void setTimeout(() => __yori.kamera.suji.dispatchEvent(new Event('ended')), 1900)));
+      const a = await miseteru(p),
+        atari = a[0] ? await p.evaluate(s => document.elementFromPoint(...s)?.closest('button')?.id || '', s) : 'uToji';
+      if (a[0]) await p.tap('#uToji');
+      await machi(p, 400);
+      const c = await miseteru(p);
+      await owari(
+        b,
+        atari === 'uToji' && a[0] && a[1] && !c[0],
+        '録り終えたときに押していた指を離しても、写しは残る。押し直せば閉じる',
+        `離した所の釦「${atari}」・写し${a[0]} → 押し直して${c[0]}`,
+        ayamari
+      );
+    },
+    // 閉じたカメラの前で、シャッターを長く押す。出てきた札の釦を、離した指で押したことにしない
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka', w: 568, h: 232});
+      await tsukueHe(p, {yobu: true});
+      await p.evaluate(() => {
+        const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        window.__yobi = 0;
+        navigator.mediaDevices.getUserMedia = (...a) => (__yobi++, g(...a));
+      });
+      await urahe(p, true);
+      await machi(p, 800);
+      await urahe(p, false);
+      await machi(p, 400);
+      await p.tap('#fumi .maru');
+      await machi(p, 400);
+      const s = await p.evaluate(() => {
+        const r = document.getElementById('shatta').getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.height / 2];
+      });
+      await nagaosu(p, ...s, 1750);
+      await machi(p, 900);
+      const r = await p.evaluate(() => [__yobi, __yori.kamera.aita, __yori.S.tokoro, !document.getElementById('fumi').hidden]);
+      await owari(b, r.join() === '0,false,kamera,true', '閉じたカメラは、長押しを離しただけではひらかない', r.join(), ayamari);
+    },
+    // 一曲ぶん録る歌をえらんで、すぐ手引きをひらく。裏で始めない。場を替えたら、録画の約束も消える。閉じれば始まる
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka'});
+      await tsukueHe(p, {yobu: true});
+      await p.evaluate(() => {
+        const f = MediaRecorder.prototype.start;
+        window.__roku = 0;
+        MediaRecorder.prototype.start = function (...a) {
+          __roku++;
+          return f.apply(this, a);
+        };
+      });
+      // ma: 歌をえらんでから、手引きをひらくまで（録りはじめる前には、0.75秒の一呼吸がある）
+      const utau = async ma => {
+        await p.evaluate(ma => {
+          __yori.S.utaRoku = true;
+          __yori.utau(__yori.UTA.find(u => u.id === __yori.S.nushi.hito.uta[0]));
+          setTimeout(() => document.getElementById('chouB').click(), ma);
+        }, ma);
+        await machi(p, 3000 + ma);
+        return p.evaluate(() => [__roku, !!__yori.oto.uta, !document.getElementById('fumi').hidden]);
+      };
+      const a = await utau(300);
+      await p.evaluate(() => document.querySelector('#fumiN .oshi.shizu').click()); // 背景の中で会う
+      await p.waitForFunction(() => __yori.S.tokoro === 'heya' && __yori.S.hito[0]?.arawaT < 0, {timeout: 9000});
+      await machi(p, 1800);
+      const c = await p.evaluate(() => [__roku, !!__yori.oto.uta]),
+        d = await utau(0);
+      await p.evaluate(() => document.querySelector('#fumi .maru').click());
+      const e = await p
+        .waitForFunction(() => __roku === 1 && __yori.mai.mai && __yori.naka().rokuA, {timeout: 6000})
+        .then(() => true)
+        .catch(() => false);
+      await owari(
+        b,
+        a.join() === '0,false,true' && c.join() === '0,false' && d.join() === '0,false,true' && e,
+        '手引きの裏で、歌や録画を始めない。閉じてから始まる',
+        `机${a.join()}・部屋へ移って${c.join()}・部屋${d.join()}・閉じたあと${e}`,
+        ayamari
+      );
+    },
+    // 迎えに行っているあいだに音を切る。来た御霊が、音を戻して録りはじめない
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka', kaisen: okure('sakuya', 2300)});
+      await heyaHe(p);
+      await kotozute(p, {roku: true, dou: 'omo'});
+      await machi(p, 500);
+      await p.evaluate(() => document.getElementById('chouB').click());
+      await machi(p, 300);
+      await p.evaluate(() => document.querySelector('#fumiN input[type=checkbox]').click());
+      const kitta = await p.evaluate(() => !__yori.oto.on);
+      await p.keyboard.press('Escape');
+      await p.waitForFunction(() => __yori.S.hito.length === 2 && __yori.S.hito[1].arawaT < 0, {timeout: 9000});
+      await machi(p, 3200);
+      const r = await p.evaluate(() => [__yori.oto.on, __yori.mai.mai, __yori.naka().rokuA]);
+      await owari(
+        b,
+        kitta && r.join() === 'false,false,false',
+        '音を切ったあとに着いた御霊が、音を戻して歌いださない',
+        `${kitta} ${r.join()}`,
+        ayamari
+      );
+    },
+    // 電話を横にして、まだだれも置かないうちに「替える」。替わる相手は居ない。選び直した一人が、札の所に立つ
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka', w: 844, h: 390});
+      await tsukueHe(p);
+      await p.evaluate(() => document.getElementById('erabuB').click());
+      await machi(p, 400);
+      await p.evaluate(() => document.querySelector('#nakaM [data-key=sakuya]').click());
+      await machi(p, 200);
+      const ji = await p.evaluate(() => [...document.querySelectorAll('#nakaM .kimeru button')].map(b => b.textContent.trim()));
+      await p.evaluate(() => document.querySelector('#nakaM .kimeru button').click());
+      await p
+        .waitForFunction(() => __yori.S.matsu?.waku.key === 'sakuya' && !document.getElementById('yobu').disabled, {timeout: 9000})
+        .catch(() => {});
+      await p.evaluate(() => (moshi.ugoku(0), document.getElementById('yobu').click()));
+      await machi(p, 2600);
+      const u = await ueshita(p);
+      await owari(
+        b,
+        !/替わる/.test(ji.join()) && u.length === 1 && u[0].key === 'sakuya' && u[0].x > 40 && u[0].x < 804 && u[0].ue > 0 && u[0].shita < 390,
+        '横にして、置く前に替えても、選んだ一人が画面の中に立つ',
+        `釦 ${ji.join('・')}／${JSON.stringify(u)}`,
+        ayamari
+      );
+    },
+    // 置く前・替わる途中に、同じ御霊をもう一度えらぶ
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka', w: 844, h: 390, kaisen: okure('sakuya', 1800)});
+      await tsukueHe(p, {yobu: true});
+      const osu = q => p.evaluate(q => document.querySelector(q)?.click(), q),
+        kazu = k => p.evaluate(k => __yori.S.hito.filter(m => m.waku.key === k).length, k),
+        yobu = async () => {
+          await p.waitForFunction(() => !document.getElementById('yobu').disabled, {timeout: 6000}).catch(() => {});
+          await osu('#yobu');
+          await machi(p, 1500);
+        };
+      await p.evaluate(() => void __yori.isshoni(__yori.WAKU_BY.dan));
+      await p.waitForFunction(() => __yori.S.matsu?.waku.key === 'dan', {timeout: 9000});
+      await osu('#erabuB');
+      await machi(p, 300);
+      await osu('#nakaM [data-key=dan]');
+      await machi(p, 150);
+      const ji = await p.evaluate(() => [...document.querySelectorAll('#nakaM .kimeru button')].map(b => b.textContent.trim()).join('・'));
+      await osu('#nakaM .kimeru button');
+      await machi(p, 1500);
+      await yobu();
+      const dan = await kazu('dan');
+      // 替わる一人を待ちながら、別の一人を足し、札の列で、待っている一人をえらぶ
+      await p.evaluate(() => void __yori.irekae(__yori.WAKU_BY.sakuya));
+      await machi(p, 100);
+      await p.evaluate(() => void __yori.isshoni(__yori.WAKU_BY.oto));
+      await machi(p, 300);
+      await p.evaluate(() => void __yori.erabu(__yori.WAKU_BY.sakuya));
+      await machi(p, 3600);
+      await yobu();
+      const saku = await kazu('sakuya');
+      await owari(
+        b,
+        dan === 1 && saku === 1,
+        '置く前や替わる途中にえらび直しても、同じ御霊は二人にならない',
+        `断${dan}人（${ji}）・咲耶${saku}人`,
+        ayamari
+      );
+    },
+    // 歌の頼みは、あとの一つだけ
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka', kaisen: okure('oto_2026', 1500)});
+      await heyaHe(p);
+      await utaE(p, '無用の火', 'omo');
+      await machi(p, 350);
+      await utaE(p, 'あかるい係', 'omo');
+      await p.waitForFunction(() => __yori.S.hito.length === 3 && __yori.S.hito[2].arawaT < 0, {timeout: 12000});
+      const a = await p
+        .waitForFunction(() => __yori.oto.uta?.u.id, {timeout: 9000})
+        .then(h => h.jsonValue())
+        .catch(() => '');
+      const machigai = await p.evaluate(() => __yori.UTA.find(u => /無用の火/.test(u.na))?.id);
+      await owari(b, a && a !== machigai, '歌を二つ頼んだら、あとに頼んだほうを歌う', `歌ったのは ${a}`, ayamari);
+    },
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka', kaisen: okure('sakuya', 3600)});
+      await heyaHe(p);
+      await kotozute(p, {roku: true, dou: 'omo'});
+      await machi(p, 200);
+      await p.evaluate(() => void __yori.utau(__yori.UTA.find(u => u.id === __yori.WAKU_BY.uka.e.uta[0])));
+      await p.waitForFunction(() => __yori.mai.mai && __yori.naka().rokuA, {timeout: 9000});
+      await machi(p, 900);
+      await p.tap('#shatta');
+      await p.waitForFunction(() => __yori.S.hito.length === 2 && __yori.S.hito[1].arawaT < 0, {timeout: 9000});
+      await p.waitForFunction(() => __yori.naka().utsusu?.f, {timeout: 9000});
+      await machi(p, 900);
+      await p.tap('#uToji');
+      await machi(p, 3200);
+      const r = await p.evaluate(() => [__yori.mai.mai, !!__yori.oto.uta]);
+      await owari(b, r.join() === 'false,false', '別の歌を歌い終わったあとで、前に頼んだ歌が動きださない', r.join(), ayamari);
+    },
+    // 部屋で二本指で寄せただけでは、机での丈を決めたことにしない
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka'});
+      await heyaHe(p);
+      await p.evaluate(() => {
+        const a = document.getElementById('ba');
+        for (const [t, i, x] of [
+          ['pointerdown', 1, 100],
+          ['pointerdown', 2, 200],
+          ['pointermove', 2, 350],
+          ['pointerup', 2, 350],
+          ['pointerup', 1, 100],
+        ])
+          a.dispatchEvent(new PointerEvent(t, {pointerId: i, clientX: x, clientY: 110}));
+      });
+      const yori = await p.evaluate(() => __yori.heya.yoriTo);
+      await p.evaluate(() => __yori.modoru());
+      await muki(p, 844, 390);
+      await machi(p, 500);
+      await tsukueHe(p);
+      await p.evaluate(() => (moshi.ugoku(0), document.getElementById('yobu').click()));
+      await p.waitForFunction(() => __yori.S.hito[0]?.arawaT < 0, {timeout: 9000});
+      const [u] = await ueshita(p);
+      await owari(
+        b,
+        yori > 1.2 && u.ue > 0 && u.shita < 390,
+        '部屋で寄せただけなら、横持ちの机でも頭まで入る丈で立つ',
+        `寄り${yori.toFixed(1)}倍・頭${u.ue}px 足もと${u.shita}px`,
+        ayamari
+      );
+    },
+    // 机で頼んだ「替わる」が、部屋まで追ってこない
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka', kaisen: okure('sakuya', 2600)});
+      await tsukueHe(p, {yobu: true});
+      await p.evaluate(() => void __yori.irekae(__yori.WAKU_BY.sakuya));
+      await machi(p, 200);
+      await p.evaluate(() => {
+        navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError'));
+        __yori.kamera.suji.dispatchEvent(new Event('ended'));
+      });
+      await p.waitForFunction(() => !document.getElementById('fumi').hidden, {timeout: 5000});
+      await p.evaluate(() => document.querySelector('#fumiN .oshi.omo').click());
+      await machi(p, 500);
+      await osuJi(p, '#fumiN .oshi', 'カメラを使わず');
+      await p.waitForFunction(() => __yori.S.tokoro === 'heya', {timeout: 9000});
+      await machi(p, 4200);
+      const r = await dare(p);
+      await owari(b, r === 'uka', '机で頼んだ入れ替わりが、部屋まで追ってこない', r, ayamari);
+    },
+    // 共有の返事を待つあいだに、名札を替える
+    async () => {
+      const {b, p, ayamari} = await hiraku({
+        hash: '#uka',
+        mae: () => {
+          window.__shared = 0;
+          Object.defineProperties(navigator, {
+            canShare: {configurable: true, value: () => true},
+            share: {configurable: true, value: () => (__shared++, new Promise(r => setTimeout(r, 2600)))},
+          });
+        },
+      });
+      await heyaHe(p);
+      await p.tap('#shatta');
+      await utsushiMade(p);
+      await p.tap('#nokosu');
+      await machi(p, 200);
+      await p.evaluate(() => document.getElementById('naireB').click());
+      await machi(p, 700);
+      const tome = await p.evaluate(() => ['nokosu', 'miseru'].map(i => document.getElementById(i).disabled));
+      await p.evaluate(() => document.getElementById('nokosu').click());
+      const kai = await p.evaluate(() => __shared);
+      await machi(p, 2600);
+      const ato = await p.evaluate(() => ['nokosu', 'miseru'].map(i => document.getElementById(i).disabled));
+      await owari(
+        b,
+        tome.join() === 'true,true' && kai === 1 && ato.join() === 'false,false',
+        '共有の返事を待つあいだに名札を替えても、二度は頼まない',
+        `待つあいだ${tome.join()}・${kai}回・返事のあと${ato.join()}`,
+        ayamari
+      );
+    },
+    // 閉じたカメラの前で、歌ごと録ると頼む。録れないことを告げる
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka'});
+      await tsukueHe(p, {yobu: true});
+      await urahe(p, true);
+      await machi(p, 800);
+      await urahe(p, false);
+      await machi(p, 400);
+      await p.tap('#fumi .maru');
+      await machi(p, 300);
+      await p.evaluate(() => {
+        __yori.S.utaRoku = true;
+        __yori.utau(__yori.UTA.find(u => u.id === __yori.S.nushi.hito.uta[0]));
+      });
+      await machi(p, 1500);
+      const r = await p.evaluate(() => [
+        !document.getElementById('fumi').hidden,
+        /歌/.test(document.getElementById('fumi').innerText),
+        !!__yori.oto.uta || !!__yori.naka().rokuA,
+      ]);
+      await owari(b, r.join() === 'true,true,false', '閉じたカメラの前では歌を録れないことを、告げる', r.join(), ayamari);
+    },
+    // 替わる一人を待つあいだに、置き直す
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka', kaisen: okure('sakuya', 1200)});
+      await tsukueHe(p, {yobu: true});
+      await p.evaluate(() => void __yori.irekae(__yori.WAKU_BY.sakuya));
+      await p.evaluate(() => document.getElementById('bShigusa').click());
+      await machi(p, 200);
+      await osuJi(p, '#danS button', '置き方');
+      await machi(p, 200);
+      await osuJi(p, '#nakaS button', '置き直す');
+      await machi(p, 3600);
+      const r = await p.evaluate(() => [__yori.S.matsu?.waku.key, __yori.S.hito.length, document.getElementById('yobu').disabled]);
+      await owari(b, r.join() === 'uka,0,false', '置き直している途中に、替わる一人が来て、移す人が消えない', r.join(), ayamari);
+    },
+    // 歩いている途中で持ち替える
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka', w: 844, h: 390, d: 1}),
+        o = [];
+      await heyaHe(p);
+      for (const [heya, x] of [
+        ['yoi', 720],
+        ['yoi', 124],
+        ['tsukimi', 720],
+      ]) {
+        await muki(p, 844, 390);
+        await machi(p, 500);
+        await heyaE(p, heya);
+        await p.touchscreen.tap(x, 275);
+        await machi(p, 300);
+        const aruku = await p.evaluate(() => !!__yori.S.hito[0].saki);
+        await muki(p, 390, 844);
+        await machi(p, 3400);
+        const [[l, r]] = await atamaHaba(p);
+        o.push({na: `${heya} ${x}`, l, r, aruku});
+      }
+      await owari(
+        b,
+        o.every(a => a.aruku && a.l >= -4 && a.r <= 394),
+        '歩いている途中で縦に持ち替えても、画面の中で止まる',
+        o.map(a => `${a.na}: 頭${a.l}〜${a.r}px`).join('／'),
+        ayamari
+      );
+    },
+    // 右に板をひらいたまま背景を替え、板を閉じる。ひらいているあいだも、閉じたあとも、三人が見えている
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka', w: 1024, h: 768, d: 1}),
+        o = [];
+      await heyaHe(p);
+      for (const k of ['izuna', 'benten']) {
+        await p.evaluate(k => void __yori.isshoni(__yori.WAKU_BY[k]), k);
+        await p.waitForFunction(k => __yori.S.hito.some(m => m.waku.key === k && m.arawaT < 0), {timeout: 15000}, k);
+      }
+      let semai = 1e9;
+      for (const [w, h] of [
+        [1024, 768],
+        [568, 568],
+        [844, 390],
+      ]) {
+        await muki(p, w, h);
+        await machi(p, 500);
+        for (const heya of ['ido', 'tsukimi', 'monzen']) {
+          await p.evaluate(() => document.getElementById('itaS').hidden && document.getElementById('bShigusa').click());
+          await heyaE(p, heya);
+          await machi(p, 900);
+          const ita = await p.evaluate(() => document.getElementById('itaS').getBoundingClientRect().left),
+            a = await atamaHaba(p);
+          await p.evaluate(() => document.querySelector('#itaS [data-toji]').click());
+          await machi(p, 1200);
+          const c = await atamaHaba(p),
+            hashi = [
+              Math.min(...a.map(v => v[0])),
+              ita - Math.max(...a.map(v => v[1])),
+              Math.min(...c.map(v => v[0])),
+              w - Math.max(...c.map(v => v[1])),
+            ];
+          semai = Math.min(semai, ...hashi);
+          if (Math.min(...hashi) < -4)
+            o.push(`${w}×${h} ${heya} ひらいて ${Math.round(hashi[0])}・${Math.round(hashi[1])}／閉じて ${hashi[2]}・${hashi[3]}`);
+        }
+      }
+      await owari(
+        b,
+        !o.length,
+        '右の板の開け閉めで、三人のだれも切れない',
+        o.length ? `9とおりのうち${o.length}: ${o.slice(0, 3).join('｜')}` : `端までいちばん狭くて ${Math.round(semai)}px`,
+        ayamari
+      );
+    },
+    // 歩かせた先で、右の板をひらく
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka', w: 844, h: 390, d: 1}),
+        o = [];
+      await heyaHe(p);
+      for (const [heya, x] of [
+        ['yoi', 720],
+        ['yoi', 124],
+        ['fuzukue', 700],
+        ['hiroba', 700],
+      ]) {
+        await heyaE(p, heya);
+        await p.touchscreen.tap(x, 275);
+        await p.waitForFunction(() => !__yori.S.hito[0].saki, {timeout: 9000});
+        await machi(p, 300);
+        const [mae] = await atamaHaba(p);
+        for (const id of ['bShigusa', 'bMitama']) {
+          await p.evaluate(id => document.getElementById(id).click(), id);
+          await machi(p, 1100);
+          const ita = await p.evaluate(i => document.getElementById(i).getBoundingClientRect().left, id === 'bShigusa' ? 'itaS' : 'itaM'),
+            [[l, r]] = await atamaHaba(p);
+          o.push({na: `${heya} ${x}`, l, r, ita, mae});
+        }
+        await p.evaluate(() => document.querySelector('#itaM [data-toji]').click());
+        await machi(p, 700);
+      }
+      const warui = o.filter(a => a.l < -2 || a.r > a.ita + 2);
+      await owari(
+        b,
+        !warui.length,
+        '歩かせた先で右に板をひらいても、顔が板に隠れない',
+        (warui.length ? warui : o.filter((_, i) => !(i % 2)))
+          .map(a => `${a.na}: ${a.l}〜${a.r}px（板${Math.round(a.ita)}px）`)
+          .slice(0, 4)
+          .join('／'),
+        ayamari
+      );
+    },
+    // 寄せたまま舞を始める
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#nemu', w: 844, h: 390, d: 1}),
+        o = [];
+      await heyaHe(p);
+      await kakitome(p);
+      for (const heya of ['yoi', 'fuzukue']) {
+        await heyaE(p, heya);
+        await p.evaluate(() => {
+          __yori.heya.yoriTo = 2.6;
+          __yori.S.jibunYori = true;
+        });
+        await machi(p, 1200);
+        await p.evaluate(() => {
+          __k.length = 0;
+          void __yori.utau(__yori.UTA.find(u => u.id === __yori.S.nushi.hito.uta[0]));
+        });
+        await p.waitForFunction(() => __yori.mai.mai, {timeout: 9000});
+        await machi(p, 3500);
+        o.push(await p.evaluate(() => Math.round(Math.min(...__k.map(a => a.ue)))));
+        await p.evaluate(() => __yori.utaOwari(false));
+        await machi(p, 900);
+      }
+      await owari(
+        b,
+        Math.min(...o) > 0,
+        '寄せたまま舞を始めても、頭が画面の上へ切れない',
+        `いちばん高い頭の先 宵の間${o[0]}px 文机${o[1]}px`,
+        ayamari
+      );
+    },
+    // 寄せたまま、横につまんで動かす。指の動いた分だけ動き、奥へ逃げない
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka', d: 1}),
+        o = [];
+      await heyaHe(p);
+      for (const [heya, yori] of [
+        ['yoi', 1.75],
+        ['fuzukue', 1.75],
+        ['yoi', 1],
+      ]) {
+        await heyaE(p, heya);
+        await p.evaluate(y => (__yori.heya.yoriTo = y), yori);
+        await machi(p, 1200);
+        const mae = await p.evaluate(() => {
+            const m = __yori.S.hito[0],
+              q = m.ne.position,
+              V = q.clone(),
+              x = (V.project(__yori.ba.cam).x * 0.5 + 0.5) * innerWidth;
+            V.copy(q).y += m.take * 0.3;
+            return {x, z: q.z, mune: [x, (0.5 - V.project(__yori.ba.cam).y * 0.5) * innerHeight]};
+          }),
+          t = p.touchscreen,
+          ugoki = 80;
+        await t.touchStart(...mae.mune);
+        for (let i = 1; i <= 10; i++) {
+          await t.touchMove(mae.mune[0] + (ugoki * i) / 10, mae.mune[1]);
+          await machi(p, 40);
+        }
+        await machi(p, 700);
+        const ato = await p.evaluate(() => {
+          const m = __yori.S.hito[0],
+            q = m.ne.position;
+          return {x: (q.clone().project(__yori.ba.cam).x * 0.5 + 0.5) * innerWidth, z: q.z / m.take, t: m.tsumande};
+        });
+        await t.touchEnd();
+        await machi(p, 1500);
+        const [[l, r]] = await atamaHaba(p);
+        o.push({na: `${heya} ${yori}倍`, x: ato.x - mae.x, z: ato.z - mae.z, t: ato.t, l, r});
+        await p.evaluate(() => {
+          __yori.heya.yoriTo = 1;
+          __yori.S.hito[0].ne.position.set(0, 0, 0);
+        });
+        await machi(p, 500);
+      }
+      await owari(
+        b,
+        o.every(a => a.t && Math.abs(a.x - 80) < 12 && Math.abs(a.z) < 0.12 && a.l > -4 && a.r < 394),
+        '寄せたまま横につまむと、指の動いた分だけ動き、奥へ逃げない',
+        o.map(a => `${a.na}: 横${Math.round(a.x)}px 奥${a.z.toFixed(2)}`).join('／') + '（指は80px）',
+        ayamari
+      );
+    },
+    // 寄せて板をひらいたまま、持ち替える。前の向きの寸法が残って、頭が画面の外を通らない
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#benten', d: 1}),
+        o = [];
+      await heyaHe(p);
+      await kakitome(p);
+      for (const heya of ['yoi', 'fuzukue']) {
+        await muki(p, 390, 844);
+        await machi(p, 500);
+        await heyaE(p, heya);
+        await p.evaluate(() => {
+          __yori.heya.yoriTo = 2.6;
+          document.getElementById('itaS').hidden && document.getElementById('bShigusa').click();
+          document.querySelector('#danS button:nth-child(3)').click();
+        });
+        await machi(p, 1200);
+        for (const [w, h] of [
+          [844, 390],
+          [390, 844],
+        ]) {
+          await p.evaluate(() => (__k.length = 0));
+          await muki(p, w, h);
+          await machi(p, 900);
+          o.push(
+            await p.evaluate(
+              (w, h, na) => {
+                const k = __k.filter(a => a.w === w);
+                return {
+                  na,
+                  ue: Math.round(Math.min(...k.map(a => a.y))),
+                  shita: Math.round(Math.max(...k.map(a => a.y))),
+                  h,
+                  zure: Math.round(Math.max(...k.map(a => Math.abs(a.y - k.at(-1).y)))),
+                };
+              },
+              w,
+              h,
+              `${heya} ${w}×${h}`
+            )
+          );
+        }
+      }
+      await owari(
+        b,
+        o.every(a => a.ue > 0 && a.shita < a.h && a.zure < 40),
+        '板をひらいたまま持ち替えても、頭が画面の外を通らない',
+        o.map(a => `${a.na}: 頭${a.ue}〜${a.shita}px（落ち着くまで${a.zure}px）`).join('／'),
+        ayamari
+      );
+    },
+  ];
+  await narabete(sagyou, 'sanban');
+}
+
 // ── 体の動き ──
 async function karada() {
   const sagyou = [
@@ -3586,6 +4217,7 @@ if (suru('iphone')) sigoto.push(iphone());
 if (suru('nokosu')) sigoto.push(nokosu());
 if (suru('sumi')) sigoto.push(sumi());
 if (suru('niban')) sigoto.push(niban());
+if (suru('sanban')) sigoto.push(sanban());
 if (suru('karada')) sigoto.push(karada());
 if (suru('miekata')) sigoto.push(miekata());
 if (nani.includes('kura')) sigoto.push(kuraAru());
