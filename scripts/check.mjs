@@ -4338,7 +4338,13 @@ async function dousa() {
           haba = L => Math.max(...L.map(v => v.angleTo(L[0]) * D)),
           gawa = m.hito.motsu ? ['Left'] : ['Left', 'Right'],
           aida = () => ichi(m.H.LeftHand).distanceTo(ichi(m.H.RightHand)) / m.take,
-          o = {motsu: !!m.hito.motsu, tachi: 0, furi: {}, tobu: 0, tsugi: 0};
+          te = s =>
+            (m.teMuki[s + 'Hand'] || m.H[s + 'HandMiddle1'].position)
+              .clone()
+              .normalize()
+              .applyQuaternion(m.H[s + 'Hand'].getWorldQuaternion(m.ne.quaternion.clone())),
+          oru = s => muki(s + 'ForeArm', s + 'Hand').angleTo(te(s)) * D,
+          o = {motsu: !!m.hito.motsu, tachi: 0, furi: {}, oru: {}, mae: {}, tobu: 0, tsugi: 0};
         okuru(90);
         o.tachi = aida();
         for (const g of ['ashibumi', 'kakeashi']) {
@@ -4346,8 +4352,13 @@ async function dousa() {
           okuru(40);
           const T = {Left: [], Right: []},
             A = [];
+          o.oru[g] = 0;
+          o.mae[g] = [1, -1];
           for (let i = 0; i < 90; i++) {
             okuru(1);
+            o.oru[g] += oru('Left') / 90;
+            const y = muki('LeftForeArm', 'LeftHand').y;
+            o.mae[g] = [Math.min(o.mae[g][0], y), Math.max(o.mae[g][1], y)];
             for (const s in T) T[s].push(muki(s + 'Arm', s + 'Hand'));
             A.push(muki('LeftUpLeg', 'LeftLeg').z - muki('RightUpLeg', 'RightLeg').z);
           }
@@ -4367,8 +4378,20 @@ async function dousa() {
         const S = [],
           M = [],
           U = [];
+        o.ue = -1;
+        m.tatsu();
+        okuru(90);
+        o.soko = 9;
+        m.shigusa('te');
+        for (let i = 0; i < 230; i++) {
+          okuru(1);
+          o.soko = Math.min(o.soko, ichi(m.H.LeftHand).y / m.take);
+        }
+        m.shigusa('te');
+        okuru(45);
         for (let i = 0; i < 70; i++) {
           okuru(1);
+          o.ue = Math.max(o.ue, muki('LeftForeArm', 'LeftHand').y);
           if (i > 19 && i < 60) U.push(muki('LeftArm', 'LeftForeArm')); // 上げきって、ふっているあいだ
           const f = muki('LeftForeArm', 'LeftHand'),
             q = m.H.LeftHand.getWorldQuaternion(m.ne.quaternion.clone()),
@@ -4382,7 +4405,7 @@ async function dousa() {
         // 差しかえた動きの、前腕の回り（ひねりまで）を、上げてから下ろし終わるまで見る。袖が一瞬で返らない
         o.hineri = [0, ''];
         for (const n of Object.keys(m.clips).filter(n => /^Flow_(Idle|Walk|Run|Wave|Dance|Step)$/.test(n)))
-          for (const t of m.clips[n].tracks.filter(t => /ForeArm\.quaternion$/.test(t.name))) {
+          for (const t of m.clips[n].tracks.filter(t => /(ForeArm|Hand)\.quaternion$/.test(t.name))) {
             const v = t.values;
             for (let i = 4; i < v.length; i += 4) {
               const k =
@@ -4397,15 +4420,72 @@ async function dousa() {
       hai(r.motsu ? r.tachi < 0.25 : r.tachi > 0.3, `立ち姿の両手（${id}）`, `${r.motsu ? '物を持つ' : 'ほどく'} 手の間 ${r.tachi.toFixed(2)}`);
       hai(a.slice(0, -1).every(v => v > 15) && k.slice(0, -1).every(v => v > 30) && a.at(-1) < 0 && k.at(-1) < 0, `歩き・駆け足で、腕が足と逆に振れる（${id}）`, `${a.map(v => v.toFixed(0))}／${k.map(v => v.toFixed(0))}`); // prettier-ignore
       hai(r.tobu < 25 && r.tsugi < 1, `腕が、途中でも継ぎ目でも飛ばない（${id}）`, `一コマ ${r.tobu.toFixed(1)}度・継ぎ目 ${r.tsugi.toFixed(2)}度`);
+      hai(r.oru.ashibumi > 20, `下ろした手は、前腕と一直線にならず、手首から垂れる（${id}）`, `歩き ${r.oru.ashibumi.toFixed(0)}度・駆け足 ${r.oru.kakeashi.toFixed(0)}度`); // prettier-ignore
+      hai(r.mae.kakeashi[0] > -0.6 && (id !== 'karma' || r.mae.ashibumi[0] < -0.7), `駆け足は、三人とも前腕を起こす。袖の無い御霊は、歩きでは下ろす（${id}）`, `前腕の縦 歩き ${r.mae.ashibumi.map(v => v.toFixed(2)).join('〜')}・駆け足 ${r.mae.kakeashi.map(v => v.toFixed(2)).join('〜')}`); // prettier-ignore
       hai(r.hineri[0] < 12, `前腕が、ひねりまで含めて急に返らない（${id}）`, `いちばん速い所 ${r.hineri[0].toFixed(1)}度/コマ（${r.hineri[1]}）`);
       await owari(
         b,
-        r.shinari > 18 && r.yoko > 0.2 && r.kata > 4,
-        `手をふると、肩から動いて手首がしなる（${id}）`,
-        `肩 ${r.kata.toFixed(1)}度・手首 ${r.shinari.toFixed(0)}度・前腕の横 ${r.yoko.toFixed(2)}`,
+        r.shinari > 18 && r.yoko > 0.2 && r.kata > 4 && r.soko > (r.motsu ? 0.2 : 0) && (id === 'karma' || (r.ue > 0.35 && r.ue < 0.75)),
+        `手をふると、肩から動いて手首がしなる。袖の広い御霊は、前腕を立てない（${id}）`,
+        `肩 ${r.kata.toFixed(1)}度・手首 ${r.shinari.toFixed(0)}度・前腕の横 ${r.yoko.toFixed(2)}・前腕の上向き ${r.ue.toFixed(2)}・手のいちばん低い所 ${r.soko.toFixed(2)}`,
         ayamari
       );
     }),
+    // 腕の書きなおしは、呼ぶ大きさで変わらない（袖の広さの見分けが、丈に引きずられていた）
+    async () => {
+      const {p, owari: tojiru} = await dai(
+        `import {Mitama, yomu} from './mitama.js'; import MEIBO from './data/meibo.json'; import * as T from 'three';
+        window.miru = async id => {
+          const h = MEIBO.find(e => e.id === id), o = [];
+          for (const take of [0.1, 0.2, 1.9]) {
+            const m = new Mitama(h, h.m, await yomu(h.m.f), {take});
+            o.push(Object.values(m.clips).flatMap(c => c.tracks.filter(t => /(Arm|Hand)\\.quaternion$/.test(t.name)).flatMap(t => [...t.values])));
+          }
+          return Math.max(...o.map(l => l.length === o[0].length ? l.reduce((a, v, i) => Math.max(a, Math.abs(v - o[0][i])), 0) : 9));
+        };
+        // もとの3Dの形と比べて、指先が、歩くあいだに体を向く側（掌の側）へどれだけ動いたか。手の長さに対する割合
+        window.yubi = async id => {
+          const h = MEIBO.find(e => e.id === id), [a, b] = [await yomu(h.m.f), await yomu(h.m.f)], A = [], o = [];
+          a.scene.traverse(x => x.isSkinnedMesh && A.push(x.geometry.attributes.position));
+          const m = new Mitama(h, h.m, b, {take: 0.2}), B = [];
+          b.scene.traverse(x => x.isSkinnedMesh && B.push(x));
+          m.shigusa('ashibumi');
+          for (let i = 0; i < 60; i++) m.update(1 / 60, new T.PerspectiveCamera());
+          m.ne.updateMatrixWorld(true);
+          for (const s of ['Left', 'Right']) {
+            const te = m.H[s + 'Hand'], k = (m.teMuki[s + 'Hand']).clone().normalize(), q = te.getWorldQuaternion(new T.Quaternion()), P = [];
+            B.forEach((x, n) => {
+              const t = x.skeleton.bones.indexOf(te);
+              if (t < 0 || !/skin/i.test([].concat(x.material)[0].name)) return;
+              const M = new T.Matrix4().multiplyMatrices(x.skeleton.boneInverses[t], x.bindMatrix), {position: p, skinIndex: si, skinWeight: sw} = x.geometry.attributes;
+              for (let i = 0; i < p.count; i++) {
+                let w = 0;
+                for (let j = 0; j < 4; j++) if (si.getComponent(i, j) === t) w += sw.getComponent(i, j);
+                if (w > 0.9) P.push([0, 1].map(j => new T.Vector3().fromBufferAttribute(j ? p : A[n], i).applyMatrix4(M)));
+              }
+            });
+            P.sort((x, y) => y[0].dot(k) - x[0].dot(k));
+            const L = P[0][0].dot(k) - P[P.length - 1][0].dot(k), d = new T.Vector3();
+            P.slice(0, 8).forEach(([x, y]) => d.add(y.clone().sub(x).divideScalar(8 * L)));
+            o.push(d.applyQuaternion(q).x * (s === 'Left' ? -1 : 1));
+          }
+          return o;
+        };
+        window.yoi = true;`,
+        {w: 200, h: 200}
+      );
+      const y = await p.evaluate(async () => [...(await yubi('tobari')), (await yubi('karma'))[0]]),
+        nigiri = await p.evaluate(() => yubi('yama'));
+      hai(y.every(v => v > 0.08) && nigiri.every(v => v === 0), '伸びた手は、指が掌の側へ丸まる。握った手は変えない', `トバリ・カルマ ${y.map(v => (v * 100).toFixed(0) + '%').join('・')}／ヤーマ ${nigiri.map(v => (v * 100).toFixed(0) + '%').join('・')}`); // prettier-ignore
+      const r = [];
+      for (const id of ['tobari', 'yama', 'karma']) r.push(await p.evaluate(id => miru(id), id));
+      await tojiru();
+      hai(
+        r.every(v => v < 0.01),
+        '腕の動きは、呼ぶ大きさ（10cm・20cm・1.9m）で変わらない',
+        r.map(v => v.toFixed(4)).join('・')
+      );
+    },
     // 御霊の一覧は、ひとり一枠。前の二つめの姿の名（dan.1）が、住所や端末の覚えに残っていても、その人が立つ
     async () => {
       const d = new Date(),
