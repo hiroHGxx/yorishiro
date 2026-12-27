@@ -13,7 +13,7 @@
 ## できること
 
 - **机に留まる。** 札を机に合わせて「ここに呼ぶ」。端末を動かしても、回りこんでも、近づいても、御霊はその場に立っています
-- **御霊は41人**（別の姿を入れて43体）。三人まで一緒に呼べます
+- **御霊は41人**（ひとりに一体）。三人まで一緒に呼べます
 - **こたえる。** 触れると声と身ぶりでこたえ、頭はなでられ、机に触れるとそこまで歩き、体をつまむと持ち上がります
 - **話し合う。** 縁のある御霊を隣に呼ぶと、互いを見て話しはじめます（21の場面）
 - **しぐさと顔。** 手をふる、おじぎ、ばんざい、ほおに手、くるりと回る……と、十一の顔（できるしぐさは御霊によって少し違います）
@@ -63,6 +63,7 @@ iPhone の Safari には、AR のための口（WebXR）がありません。そ
 | 顔の一覧・共有の絵 | この道具で実際に描いた絵 |
 | 効果音・画面・追従のエンジン・USDZ の書き出し | 自作 |
 | 3Dの描画 | [three.js](https://threejs.org/) 0.188.0（MIT） |
+| 腕の動き（公式の動きが手を組んだままの三人の、歩く・走る・手をふる） | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)（MIT・Copyright (c) 2020 Microsoft）。人の動きを録ったデータから、腕の向きだけを数KBに控えたもの |
 | 絵を詰める計算（USDZ の書き出しの中） | [fflate](https://github.com/101arrowz/fflate) 0.8.4（MIT・three.js に同梱のもの） |
 | 書体 | Shippori Mincho B1（Google Fonts・SIL OFL） |
 
@@ -95,7 +96,7 @@ npm run check        # 焼いたものを手元の Chrome でひと通りさわ�
 | `src/uwagaki.js` `src/utsushi.js` | 札・吹き出し・名入れ／写真と動画 |
 | `src/usdz.js` `src/watasu.js` | 動く USDZ の書き出し／端末のARへの受け渡し |
 | `src/data/` | 名簿・歌の拍と口と詞・声の一覧・掛け合い |
-| `scripts/` | 焼く・検める・歌を包む・顔の一覧と共有の絵を焼く・3Dの閉じた部品を測る |
+| `scripts/` | 焼く・検める・歌を包む・顔の一覧と共有の絵を焼く・3Dの閉じた部品を測る・腕の動きの控えを作る |
 
 検めは素材蔵のファイルを `.kura/`（git には入れない）に控えて使います。
 「御霊が来ない」ときは、`node scripts/check.mjs kura` で、公式の素材蔵に3Dと背景がいまも在るかを確かめられます。
@@ -113,5 +114,5 @@ npm run check        # 焼いたものを手元の Chrome でひと通りさわ�
 - 御霊の3Dフィギュア: **シャックさん**
 - 歌・詞・背景・声の見本: 『月蝕綺譚』公式
 - 動き: Quaternius（CC0）
-- 3Dの描画: three.js（MIT）／絵を詰める計算: fflate（MIT）
+- 3Dの描画: three.js（MIT）／絵を詰める計算: fflate（MIT）／腕の動き: Microsoft Rocketbox（MIT）
 - 声の合成: Irodori-TTS

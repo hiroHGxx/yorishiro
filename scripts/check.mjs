@@ -570,7 +570,7 @@ async function osoi() {
   await b.close();
   // 公式が3Dを差し替えて、住所が変わったとき。電波のせいにせず、ほかの御霊をすすめること
   {
-    const uka = MEI().find(e => e.id === 'uka').m[0].f;
+    const uka = MEI().find(e => e.id === 'uka').m.f;
     const {b, p, ayamari} = await hiraku({hash: '#uka', kaisen: {nai: f => f === uka + '.glb'}, matsu: false});
     const fuda = await p
       .waitForFunction(() => /見つかりません/.test(document.getElementById('fumiN').textContent), {timeout: 9000})
@@ -632,7 +632,7 @@ async function osoi() {
 async function kuraAru() {
   const bg = [...readFileSync(join(NE, 'src/heya.js'), 'utf8').matchAll(/\bf: '(bg_[\w.-]+)'/g)].map(m => m[1]);
   const U = [
-    ...MEI().flatMap(e => e.m.map(m => [e.na, `https://kura.vibe.co.jp/model3d/${m.f}.glb`])),
+    ...MEI().map(e => [e.na, `https://kura.vibe.co.jp/model3d/${e.m.f}.glb`]),
     ...bg.map(f => ['背景', `https://kura.vibe.co.jp/adv/bg/${f}.webp`]),
   ];
   const nai = [];
@@ -1483,7 +1483,7 @@ async function sumi() {
       let okure = () => 0;
       const {b, p, ayamari} = await hiraku({hash: '#uka', kaisen: {okure: f => okure(f)}});
       await heyaHe(p);
-      const sakuya = MEI().find(e => e.id === 'sakuya').m[0].f;
+      const sakuya = MEI().find(e => e.id === 'sakuya').m.f;
       okure = f => (f.startsWith(sakuya) ? 1500 : 0);
       await p.evaluate(() => void __yori.irekae(__yori.WAKU_BY.sakuya));
       await machi(p, 150);
@@ -1597,7 +1597,11 @@ async function sumi() {
         .then(() => true)
         .catch(() => false);
       const kasanaru = await p.evaluate(() => !document.getElementById('utsushi').hidden);
-      hai(!utsushi && roku && !kasanaru, '歌ごと録る支度のあいだに「写真」や「動画」を押しても、録るのを邪魔しない', JSON.stringify({utsushi, roku, kasanaru}));
+      hai(
+        !utsushi && roku && !kasanaru,
+        '歌ごと録る支度のあいだに「写真」や「動画」を押しても、録るのを邪魔しない',
+        JSON.stringify({utsushi, roku, kasanaru})
+      );
       await p.evaluate(() => __yori.utaOwari());
       await p.waitForFunction(() => !document.getElementById('utsushi').hidden, {timeout: 9000}).catch(() => {});
       await osuJi(p, '#utsushi button', 'もどる');
@@ -3562,8 +3566,8 @@ async function karada() {
         const ba = new Ba(document.querySelector('canvas')); ba.resize(200, 300, 1);
         const c = ba.cam; c.position.set(0, .15, .42); c.lookAt(0, .1, 0); c.updateMatrixWorld(true);
         const HONE = ['RightArm', 'LeftArm', 'RightForeArm', 'LeftForeArm'], HZ = 125 / 60;
-        window.hakaru = async (id, v) => {
-          const h = MEIBO.find(e => e.id === id), m = new Mitama(h, h.m[v], await yomu(h.m[v].f), {take: .2}), mae = HONE.map(() => new Quaternion()), q = new Quaternion();
+        window.hakaru = async id => {
+          const h = MEIBO.find(e => e.id === id), m = new Mitama(h, h.m, await yomu(h.m.f), {take: .2}), mae = HONE.map(() => new Quaternion()), q = new Quaternion();
           ba.hashiraGun.add(m.ne); m.ne.visible = true; m.jidou = false; m.arawaT = -1; m.miesou = 1; m.muki = 0; m.tatsu(.1);
           let t = 0;
           const koma = () => {
@@ -3596,14 +3600,7 @@ async function karada() {
         {w: 200, h: 300}
       );
       const o = {};
-      for (const [id, v] of [
-        ['uka', 0],
-        ['emma', 0],
-        ['yama', 0],
-        ['naruka', 1],
-        ['benten', 0],
-      ])
-        o[id] = await p.evaluate((id, v) => hakaru(id, v), id, v);
+      for (const id of ['uka', 'emma', 'yama', 'tobari', 'benten']) o[id] = await p.evaluate(id => hakaru(id), id);
       await tojiru();
       const l = Object.values(o);
       hai(
@@ -4319,12 +4316,116 @@ async function dousa() {
           }
         }
         const furi = Object.keys(X).map(s => [Y[s], Math.max(...X[s]) - Math.min(...X[s])]);
-        return {kaku, furi, moto: !Object.keys(m.teMuki || {}).length && !m.furanai};
+        return {kaku, furi, moto: !Object.keys(m.teMuki || {}).length && !m.kunda};
       });
       if (['uka', 'sakuya'].includes(id)) hai(r.moto, `骨と手がそろっている御霊には、手を加えない（${id}）`);
-      else hai(r.kaku.every(v => v < 60), `ばんざいで、手首が折れない（${id}）`, r.kaku.map(v => v.toFixed(0) + '度').join('・'));
+      else
+        hai(
+          r.kaku.every(v => v < 60),
+          `ばんざいで、手首が折れない（${id}）`,
+          r.kaku.map(v => v.toFixed(0) + '度').join('・')
+        );
       await owari(b, r.furi.some(([y, x]) => y > 0.02 && x > 0.008), `手をふると、肩より上で手が行き来する（${id}）`, r.furi.map(v => v.map(x => (x * 100).toFixed(1)).join('/')).join('・') + '（丈の%）', ayamari); // prettier-ignore
     }),
+    // 公式の動きが手を組んだままの3人。歩き・駆け足で腕が振れ（足と逆に出る）、めぐりの継ぎ目でも、途中でも飛ばない。
+    // 「手をふる」は、腕がひとかたまりで滑らず、手首が前腕に遅れてしなる。物を持つ2人は、右手と立ち姿はそのまま
+    ...['tobari', 'yama', 'karma'].map(id => async () => {
+      const {b, p, ayamari} = await hito(id);
+      const r = await p.evaluate(() => {
+        const {m, V, okuru, ichi} = __h,
+          D = 180 / Math.PI,
+          muki = (a, b) => ichi(m.H[b]).sub(ichi(m.H[a])).normalize().applyQuaternion(m.ne.getWorldQuaternion(m.ne.quaternion.clone()).invert()),
+          haba = L => Math.max(...L.map(v => v.angleTo(L[0]) * D)),
+          gawa = m.hito.motsu ? ['Left'] : ['Left', 'Right'],
+          aida = () => ichi(m.H.LeftHand).distanceTo(ichi(m.H.RightHand)) / m.take,
+          o = {motsu: !!m.hito.motsu, tachi: 0, furi: {}, tobu: 0, tsugi: 0};
+        okuru(90);
+        o.tachi = aida();
+        for (const g of ['ashibumi', 'kakeashi']) {
+          m.shigusa(g);
+          okuru(40);
+          const T = {Left: [], Right: []},
+            A = [];
+          for (let i = 0; i < 90; i++) {
+            okuru(1);
+            for (const s in T) T[s].push(muki(s + 'Arm', s + 'Hand'));
+            A.push(muki('LeftUpLeg', 'LeftLeg').z - muki('RightUpLeg', 'RightLeg').z);
+          }
+          const L = T.Left.map(v => v.z),
+            na = L.reduce((a, b) => a + b) / L.length;
+          o.furi[g] = [...gawa.map(s => haba(T[s])), L.reduce((a, v, i) => a + (v - na) * A[i], 0)];
+          for (const s of gawa) for (let i = 1; i < 90; i++) o.tobu = Math.max(o.tobu, T[s][i].angleTo(T[s][i - 1]) * D);
+        }
+        for (const n of ['Flow_Walk', 'Flow_Run'])
+          for (const t of m.clips[n].tracks.filter(t => /(Left|Right)(Arm|ForeArm|Hand)\.quaternion$/.test(t.name))) {
+            const v = t.values,
+              k = v.length - 4;
+            o.tsugi = Math.max(o.tsugi, 2 * Math.acos(Math.min(1, Math.abs(v[0] * v[k] + v[1] * v[k + 1] + v[2] * v[k + 2] + v[3] * v[k + 3]))) * D);
+          }
+        m.shigusa('te');
+        okuru(45);
+        const S = [],
+          M = [],
+          U = [];
+        for (let i = 0; i < 70; i++) {
+          okuru(1);
+          if (i > 19 && i < 60) U.push(muki('LeftArm', 'LeftForeArm')); // 上げきって、ふっているあいだ
+          const f = muki('LeftForeArm', 'LeftHand'),
+            q = m.H.LeftHand.getWorldQuaternion(m.ne.quaternion.clone()),
+            t = (m.teMuki.LeftHand || m.H.LeftHandMiddle1.position).clone().normalize().applyQuaternion(q);
+          S.push(Math.asin(new V().crossVectors(f, t).z) * D);
+          M.push(f.x);
+        }
+        o.shinari = Math.max(...S) - Math.min(...S);
+        o.yoko = Math.max(...M) - Math.min(...M);
+        o.kata = haba(U);
+        // 差しかえた動きの、前腕の回り（ひねりまで）を、上げてから下ろし終わるまで見る。袖が一瞬で返らない
+        o.hineri = [0, ''];
+        for (const n of Object.keys(m.clips).filter(n => /^Flow_(Idle|Walk|Run|Wave|Dance|Step)$/.test(n)))
+          for (const t of m.clips[n].tracks.filter(t => /ForeArm\.quaternion$/.test(t.name))) {
+            const v = t.values;
+            for (let i = 4; i < v.length; i += 4) {
+              const k =
+                (2 * Math.acos(Math.min(1, Math.abs(v[i] * v[i - 4] + v[i + 1] * v[i - 3] + v[i + 2] * v[i - 2] + v[i + 3] * v[i - 1]))) * D) /
+                ((t.times[i / 4] - t.times[i / 4 - 1]) * 60);
+              if (k > o.hineri[0]) o.hineri = [k, n];
+            }
+          }
+        return o;
+      });
+      const [a, k] = [r.furi.ashibumi, r.furi.kakeashi];
+      hai(r.motsu ? r.tachi < 0.25 : r.tachi > 0.3, `立ち姿の両手（${id}）`, `${r.motsu ? '物を持つ' : 'ほどく'} 手の間 ${r.tachi.toFixed(2)}`);
+      hai(a.slice(0, -1).every(v => v > 15) && k.slice(0, -1).every(v => v > 30) && a.at(-1) < 0 && k.at(-1) < 0, `歩き・駆け足で、腕が足と逆に振れる（${id}）`, `${a.map(v => v.toFixed(0))}／${k.map(v => v.toFixed(0))}`); // prettier-ignore
+      hai(r.tobu < 25 && r.tsugi < 1, `腕が、途中でも継ぎ目でも飛ばない（${id}）`, `一コマ ${r.tobu.toFixed(1)}度・継ぎ目 ${r.tsugi.toFixed(2)}度`);
+      hai(r.hineri[0] < 12, `前腕が、ひねりまで含めて急に返らない（${id}）`, `いちばん速い所 ${r.hineri[0].toFixed(1)}度/コマ（${r.hineri[1]}）`);
+      await owari(
+        b,
+        r.shinari > 18 && r.yoko > 0.2 && r.kata > 4,
+        `手をふると、肩から動いて手首がしなる（${id}）`,
+        `肩 ${r.kata.toFixed(1)}度・手首 ${r.shinari.toFixed(0)}度・前腕の横 ${r.yoko.toFixed(2)}`,
+        ayamari
+      );
+    }),
+    // 御霊の一覧は、ひとり一枠。前の二つめの姿の名（dan.1）が、住所や端末の覚えに残っていても、その人が立つ
+    async () => {
+      const d = new Date(),
+        hi = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`,
+        r = [],
+        A = [];
+      for (const o of [{hash: '#naruka.1'}, {hash: '#ナルカ'}, {oboe: {hi, saigo: 'dan.1'}}, {hash: '#dan.1'}]) {
+        const {b, p, ayamari} = await hiraku(o);
+        r.push(await p.evaluate(() => __yori.S.hito[0].hito.id));
+        if (r.length === 4)
+          r.push(...(await p.evaluate(() => [Object.keys(__yori.WAKU_BY).length, new Set(Object.values(__yori.WAKU_BY).map(w => w.na)).size])));
+        A.push(...ayamari);
+        await b.close();
+      }
+      hai(
+        r.join() === 'naruka,naruka,dan,dan,41,41' && !A.length,
+        '御霊の一覧は、ひとり一枠（前の名 dan.1 が残っていても、断が立つ）',
+        [...r, ...A].join('・')
+      );
+    },
     // もとの3Dが口を開けている5人。ふだんは閉じ、「わっ」では開く
     ...['oto', 'xiaolan', 'hinanojo', 'janome', 'mami'].map(id => async () => {
       const {b, p, ayamari} = await hito(id);
@@ -4375,7 +4476,9 @@ async function dousa() {
       const naka = await p.evaluate(() => ({
         roku: __yori.naka().rokuA,
         fuda: [...document.querySelectorAll('#danS button')].map(b => +!b.disabled).join(''),
-        kakureru: ['bMitama', 'shatta', 'modoru', 'chouB'].every(i => ((c = getComputedStyle(document.getElementById(i))) => c.visibility === 'hidden' || +c.opacity === 0)()),
+        kakureru: ['bMitama', 'shatta', 'modoru', 'chouB'].every(i =>
+          ((c = getComputedStyle(document.getElementById(i))) => c.visibility === 'hidden' || +c.opacity === 0)()
+        ),
         kao: (() => {
           const a = __yori.ba.uwa.atama[0],
             i = document.getElementById('itaS').getBoundingClientRect();

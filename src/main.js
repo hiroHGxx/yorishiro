@@ -84,15 +84,16 @@ const OBOE = (() => {
   };
 })();
 
-// 名簿を一列に（別仕様も一枠）。i は顔の一覧の番号
-const WAKU = MEIBO.flatMap(e => e.m.map((m, v) => ({e, m, v, key: e.id + (v ? '.' + v : ''), na: e.na + (m.n ? '・' + m.n : '')})));
+// 名簿を一列に。i は顔の一覧の番号
+const WAKU = MEIBO.map(e => ({e, m: e.m, key: e.id, na: e.na}));
 WAKU.forEach((w, i) => {
   w.i = i;
 });
 const WAKU_BY = Object.assign(Object.create(null), Object.fromEntries(WAKU.map(w => [w.key, w]))); // 親を持たせない（住所の # に constructor と書かれても、御霊と取りちがえない）
+const wakuNo = k => WAKU_BY[String(k).replace(/\.1$/, '')]; // 前は、断とナルカに二つめの姿（dan.1）があった。住所や端末の覚えに残っている
 const kaoE = w => {
   const i = el('i');
-  i.style.backgroundPosition = `${((w.i % 7) / 6) * 100}% ${(Math.floor(w.i / 7) / 6) * 100}%`;
+  i.style.backgroundPosition = `${((w.i % 7) / 6) * 100}% ${(Math.floor(w.i / 7) / 5) * 100}%`;
   return i;
 };
 const KYOU = (() => {
@@ -418,7 +419,7 @@ function kaimakuE(w) {
   $('kKyou').textContent = e.id === KYOU ? '今日の御霊' : '';
   $('kNa').textContent = e.na;
   const tsui = t => el('span', {class: 'nb'}, t); // 里と行は、途中で行を替えない
-  $('kYomi').replaceChildren(e.yomi, '　', tsui(e.sato + (e.gyou ? '・' + e.gyou : '')), ...(w.m.n ? ['　', tsui(w.m.n)] : []));
+  $('kYomi').replaceChildren(e.yomi, '　', tsui(e.sato + (e.gyou ? '・' + e.gyou : '')));
   $('kCopy').replaceChildren(...nb(mijikai(e.copy)));
   for (const id of ['kRetsu', 'oRetsu'])
     for (const b of $(id).children) {
@@ -797,7 +798,7 @@ async function heyaHe() {
   if (m) heyaTatsu(m);
   else if (eranda) tsugeSusumi(S.waku, 0);
   else {
-    const w = S.waku || WAKU_BY[OBOE.get('saigo')] || WAKU_BY[KYOU];
+    const w = S.waku || wakuNo(OBOE.get('saigo')) || WAKU_BY[KYOU];
     S.waku = null;
     erabu(w);
   }
@@ -1603,8 +1604,7 @@ function danKaku2() {
         )
       )
     );
-  else if (danIma === 'kao' && m.waku.key === 'dan')
-    n.replaceChildren(...dare, el('p', {}, ...nb('兜の下なので、顔は見えません。|「御霊」から|素顔の断を|呼ぶと、|えらべます')));
+  else if (danIma === 'kao' && m.waku.key === 'dan') n.replaceChildren(...dare, el('p', {}, ...nb('兜の下なので、|顔は見えません')));
   else if (danIma === 'kao')
     n.replaceChildren(
       ...dare,
@@ -2018,7 +2018,7 @@ function mitamaKaku(sentaku, sonomama) {
               kaoE(w),
               iruka(w) ? el('b', {class: 'iru', title: 'いまここにいます'}) : en.has(w) ? el('b', {class: 'en', html: EN}) : null
             ),
-            w.na.replace('・', '\n').split('\n')[0] + (w.m.n ? `（${w.m.n}）` : '')
+            w.na
           )
         )
       );
@@ -3554,12 +3554,12 @@ function hajimeNo() {
     h = decodeURIComponent(h);
   } catch (e) {} // 途中で切れた住所。読めないだけで、止まらない
   for (const x of h.split('&')) {
-    const w = WAKU_BY[x] || WAKU.find(w => w.e.na === x);
+    const w = wakuNo(x) || WAKU.find(w => w.na === x);
     if (w) return w;
   }
   const d = new Date(),
     hi = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
-  if (OBOE.get('hi') === hi && WAKU_BY[OBOE.get('saigo')]) return WAKU_BY[OBOE.get('saigo')];
+  if (OBOE.get('hi') === hi && wakuNo(OBOE.get('saigo'))) return wakuNo(OBOE.get('saigo'));
   OBOE.set('hi', hi);
   return WAKU_BY[KYOU];
 }

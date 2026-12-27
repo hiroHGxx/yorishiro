@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {Kao, KAGI} from './kao.js';
 import {SUGATA, FURI, FURI_HAYASA, HINERI, SHIGUSA, SHIGUSA_BY, mukeru, magaru} from './kata.js';
+import {kumiHodoki} from './ugoki.js';
 import {restPose} from './usdz.js';
 import {kumu} from './kumu.js';
 import {ato, mb} from './ashiato.js';
@@ -371,7 +372,7 @@ export class Mitama {
     });
     this.kao = new Kao(this.karada);
     this.teMuki = this._teMuki();
-    this.furanai = this._furanai();
+    this.kunda = this._kunda();
     // 立ち姿の骨の向きを控える（歩幅を広げるときの基準）
     this.rest = {};
     for (const n of ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg']) if (this.H[n]) this.rest[n] = this.H[n].quaternion.clone();
@@ -393,6 +394,7 @@ export class Mitama {
       .filter(n => this.H[n])
       .map(n => [this.H[n], this.H[n].quaternion.clone()]);
     this.setTake(take);
+    if (this.kunda) kumiHodoki(this);
     this.muki = 0;
     this.mukiTo = null;
     this.jidou = true; // jidou: 背中に回られたら振り向く
@@ -478,8 +480,8 @@ export class Mitama {
     return r;
   }
 
-  // 公式の「手をふる」が、ほとんど腕を上げない御霊（トバリ・ヤーマ・カルマ）。ほかの御霊は、どちらかの上腕が 39度より大きく動く
-  _furanai() {
+  // 公式の動きが、手を前で組んだままの御霊か（トバリ・ヤーマ・カルマ）。「手をふる」で、どちらの上腕も動かない（ほかの御霊は、39度より大きく動く）
+  _kunda() {
     const c = this._clip(SHIGUSA_BY.te.clip);
     let saidai = -1;
     for (const t of c ? c.tracks : []) {
@@ -604,7 +606,7 @@ export class Mitama {
     this.shigusaId = id;
     this.meTo = d.me;
     this.kaisu = kaisu;
-    const clip = d.clip && !(this.hito.suberu && d.mai) && !(d.naraba && this.furanai) ? this._clip(d.clip) : null;
+    const clip = d.clip && !(this.hito.suberu && d.mai) ? this._clip(d.clip) : null;
     if (clip) {
       this.sugataTo = 0;
       this._play(clip, {fade, loop: !!d.loop, speed});
@@ -621,7 +623,7 @@ export class Mitama {
       return true;
     }
     if (d.naraba === 'furu') {
-      this.sugata = this.furanai ? 'hidariage' : 'kyoshu'; // 右手に笏や鎖を持つ御霊がいるので、左手でふる（公式の動きも左手）
+      this.sugata = 'kyoshu';
       this.sugataTo = 1;
       this.furi = 3;
       this.nokori = 2.6;

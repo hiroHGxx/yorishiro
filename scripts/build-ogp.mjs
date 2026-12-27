@@ -11,7 +11,7 @@ const machi = ms => new Promise(r => setTimeout(r, ms)), MIN = '"Shippori Mincho
 window.ogp = async () => {
   const W = 1200, H = 630, ba = new Ba(document.querySelector('canvas')), heya = new Heya(ba); ba.resize(W, H, 2); await heya.iru({...HEYA_BY.fuzukue, ashi: [.4, .775]}); heya.ashiYTo = .9; heya.update(1, ba.cam, true);
   const hito = []; for (const [id, kao, sg, x, z, t, mu, u] of [['uka', 'D', 'koshi', .008, .03, .142, .12, 0], ['sakuya', 'H', 'te', .102, -.02, .142, -.1, .55], ['emma', 'S', null, .188, .034, .142, -.32, 0]]) {
-    const e = MEIBO.find(e => e.id === id), m = new Mitama(e, e.m[0], await yomu(e.m[0].f), {take: t}); ba.hashiraGun.add(m.ne); m.ne.position.set(x, 0, z); m.muki = mu; m.ne.rotation.y = mu; m.jidou = false; m.ne.visible = true; m.kao.setMoto(kao); await m.sonae(ba.r, ba.scene, ba.cam); m.arawareru(.01); hito.push(m); if (sg) m.shigusaAto = () => m.shigusa(sg); m.u = u; }
+    const e = MEIBO.find(e => e.id === id), m = new Mitama(e, e.m, await yomu(e.m.f), {take: t}); ba.hashiraGun.add(m.ne); m.ne.position.set(x, 0, z); m.muki = mu; m.ne.rotation.y = mu; m.jidou = false; m.ne.visible = true; m.kao.setMoto(kao); await m.sonae(ba.r, ba.scene, ba.cam); m.arawareru(.01); hito.push(m); if (sg) m.shigusaAto = () => m.shigusa(sg); m.u = u; }
   for (let i = 0; i < 20; i++) for (const m of hito) m.update(1 / 60, ba.cam); for (const m of hito) { m.shigusaAto && m.shigusaAto(); } for (let i = 0; i < 62; i++) for (const m of hito) m.update(1 / 60, ba.cam);
   ba.sasu(.1, 0, .16, 55 * Math.PI / 180 + .46); ba.kageHiro(.4); ba.egaku(.016); ba.egaku(.016);
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(ba.canvas, 0, 0, W, H);

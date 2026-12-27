@@ -1,9 +1,10 @@
 // 渡す — iPhone に元から入っているAR（Quick Look）へ、御霊を持たせる。動いたままの USDZ を、この場で作る
 //   Android の Scene Viewer へは渡さない。公式の決まりで、頂点の色・表情の変形・二つ以上の動きを持つ GLB は受け付けない（御霊の3Dは全部持っている）
-import {AnimationClip, AnimationMixer, Euler, LoopOnce, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack} from 'three';
+import {AnimationClip, Euler, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack} from 'three';
 import {toUsdz} from './usdz.js';
 import {SEI} from './mitama.js';
 import {SUGATA, mukeru} from './kata.js';
+import {kakinaosu} from './ugoki.js';
 import {ato, mb} from './ashiato.js';
 
 export function arAru() {
@@ -16,49 +17,13 @@ const clipNa = m => {
 };
 
 // 構え（ばんざい・腰に手…）は、動きではなく、立ち姿の上に毎コマ腕の向きを重ねたもの。渡すファイルに入るのは動きだけなので、
-// 立ち姿の動きを 1/30 秒ずつ送りながら構えさせ、そのときの腕の回りを書きとめて、腕だけ差しかえた動きを作る。
-// 画面の骨を借りて測るが、ひと息に（await をはさまずに）すませて、もとの姿に戻す
+// 立ち姿の動きを送りながら構えさせ、腕だけ書きなおした動きを作る（ugoki.js の kakinaosu）
 function kamaeru(m, clip) {
   const S = m.sugataTo && SUGATA[m.sugata];
   if (!S || !clip) return clip;
-  const ude = [...new Set(S.map(s => s[0]))].map(n => m.H[n]).filter(Boolean),
-    n = Math.max(1, Math.round(clip.duration * 30)),
-    toki = Float32Array.from({length: n + 1}, (_, i) => (clip.duration * i) / n),
-    kaita = ude.map(() => new Float32Array((n + 1) * 4)),
-    hikae = [...m.sudachi].map(([o, r]) => [o, r, o.position.clone(), o.quaternion.clone(), o.scale.clone()]);
-  for (const [o, r] of hikae) {
-    o.position.fromArray(r.p);
-    o.quaternion.fromArray(r.q);
-    o.scale.fromArray(r.s);
-  }
-  const mx = new AnimationMixer(m.karada),
-    a = mx.clipAction(clip),
-    mae = ude.map(b => b.quaternion.clone()),
-    q = m.ne.getWorldQuaternion(new Quaternion());
-  a.setLoop(LoopOnce, 1);
-  a.clampWhenFinished = true;
-  a.play();
-  for (let i = 0; i <= n; i++) {
-    ude.forEach((b, k) => b.quaternion.copy(mae[k])); // 構えさせたぶんを戻してから送る（値の変わらない骨を、mixer は書き直さない）
-    mx.setTime(toki[i]);
-    ude.forEach((b, k) => mae[k].copy(b.quaternion));
-    m.ne.updateMatrixWorld(true);
+  return kakinaosu(m, clip, [...new Set(S.map(s => s[0]))], (u, q) => {
     for (const [b, c, d] of S) mukeru(m.H[b], m.teMuki[b] || m.H[c] || m.H[c.replace('Middle1', 'Index1')], d, 1, q);
-    ude.forEach((b, k) => b.quaternion.toArray(kaita[k], i * 4));
-  }
-  mx.stopAllAction();
-  mx.uncacheRoot(m.karada);
-  for (const [o, , p, k, s] of hikae) {
-    o.position.copy(p);
-    o.quaternion.copy(k);
-    o.scale.copy(s);
-  }
-  m.ne.updateMatrixWorld(true);
-  const na = ude.map(b => b.name + '.quaternion');
-  return new AnimationClip(clip.name, clip.duration, [
-    ...clip.tracks.filter(t => !na.includes(t.name)),
-    ...na.map((t, k) => new QuaternionKeyframeTrack(t, toki, kaita[k])),
-  ]);
+  });
 }
 
 // 袖に腕の無い御霊の「小さな舞」は、モデルの動きではなく、体ごとのゆれ（mitama.js の yureru）。立ち姿の動きの長さにちょうど収まる

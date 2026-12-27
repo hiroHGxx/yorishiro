@@ -43,6 +43,7 @@ const kotowari = `/*
 同梱している部品:
 three.js ${threeHan} — ${mit.match(/Copyright.*/)[0]}
 fflate ${readFileSync(join(NE, 'node_modules/three/examples/jsm/libs/fflate.module.js'), 'utf8').match(/version ([\d.]+)/)[1]} — Copyright (c) 2023 Arjun Barrett
+Microsoft Rocketbox（歩く・走る・手をふる、の腕の動きの控え）— Copyright (c) 2020 Microsoft
 
 The MIT License
 ${mit.slice(mit.indexOf('Permission is hereby')).trim()}

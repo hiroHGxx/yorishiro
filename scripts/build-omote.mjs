@@ -35,12 +35,11 @@ const F = join(NE, 'src/data/meibo.json'),
   L = JSON.parse(readFileSync(F));
 let n = 0,
   t = 0;
-for (const e of L)
-  for (const m of e.m) {
-    m.omote = await p.evaluate(f => hakaru(f), m.f);
-    n += m.omote.length;
-    t += m.omote.split('1').length - 1;
-  }
+for (const {m} of L) {
+  m.omote = await p.evaluate(f => hakaru(f), m.f);
+  n += m.omote.length;
+  t += m.omote.split('1').length - 1;
+}
 writeFileSync(F, JSON.stringify(L, null, 1));
 console.log(`測った: ${n} 部品のうち、閉じているもの ${t}`);
 await owari();
