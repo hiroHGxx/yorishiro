@@ -547,7 +547,33 @@ export class Oto {
         this._zatsu(t, 0.4, 700, 0.5, 0.65, {to: 200, hib: 0.3});
         this._zatsu(t + 0.03, 0.9, 3600, 0.6, 0.2, {to: 900, a: 0.02, hib: 0.3});
         this._ne(t, 120, 0.22, 0.5, {to: 46});
-        for (let i = 0; i < 12; i++) this._ne(t + 0.35 + Math.random() * 0.8, 700 + Math.random() * 900, 0.045, 0.045, {to: 1500 + Math.random() * 700});
+        for (let i = 0; i < 12; i++)
+          this._ne(t + 0.35 + Math.random() * 0.8, 700 + Math.random() * 900, 0.045, 0.045, {to: 1500 + Math.random() * 700});
+        break;
+      // 火遁: 火がともる・放つ・当たる
+      case 'hitame':
+        this._zatsu(t, 0.3, 260, 0.8, 0.5, {to: 420, a: 0.03}); // 指の先に、ぼっと火がつく
+        this._zatsu(t, 1.15, 200, 0.7, 0.5, {to: 700, a: 0.8, hib: 0.15});
+        for (let i = 0; i < 14; i++)
+          this._zatsu(t + 0.15 + i * 0.065 + Math.random() * 0.04, 0.012, 2200 + Math.random() * 2600, 3, 0.14 + i * 0.014);
+        break;
+      case 'hihanatsu':
+        this._zatsu(t, 0.95, 300, 0.5, 0.7, {to: 950, a: 0.05, hib: 0.25});
+        this._zatsu(t, 0.7, 1700, 0.6, 0.24, {to: 700, a: 0.03});
+        this._ne(t, 110, 0.5, 0.34, {to: 48});
+        this._zatsu(t, 1.7, 520, 0.5, 0.6, {to: 260, a: 0.55, hib: 0.2}); // 放っているあいだ、ごうごうと燃えつづける
+        break;
+      case 'hiataru':
+        this._zatsu(t, 0.7, 420, 0.5, 0.75, {to: 110, hib: 0.35});
+        this._ne(t, 96, 0.4, 0.55, {to: 36});
+        for (let i = 0; i < 18; i++) this._zatsu(t + 0.2 + Math.random() * 1.1, 0.014, 1800 + Math.random() * 3200, 3, 0.2);
+        break;
+      // 地を打つ: ひと突きの重い音のあと、岩が順に上がり、石が落ちる
+      case 'jiutsu':
+        this._ne(t, 130, 0.5, 0.75, {to: 30});
+        this._zatsu(t, 0.5, 240, 0.6, 0.85, {to: 70, hib: 0.35});
+        for (let i = 0; i < 5; i++) this._zatsu(t + 0.03 + i * 0.035, 0.16, 520 - i * 50, 0.9, 0.34, {to: 160});
+        for (let i = 0; i < 16; i++) this._zatsu(t + 0.5 + Math.random() * 0.8, 0.03, 500 + Math.random() * 1300, 1.6, 0.12);
         break;
       case 'sha':
         this._zatsu(t, 0.016, 3400, 1.1, 0.5);

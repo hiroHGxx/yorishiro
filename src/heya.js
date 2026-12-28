@@ -341,6 +341,7 @@ export class Heya {
       y0 += (ay2 - fi * kh - y0) * this.ita; // 板が出ているあいだは、足もとで決める
       y0 = clamp(y0 - (yk ? 0 : 0.008 * this.gy), 0, Math.max(0, shitaM - kh));
       this.hamidashi = clamp((y0 + kh - 1) / kh, 0, 0.5);
+      if (this.yure) y0 = clamp(y0 + this.yure * 0.012 * kh, 0, Math.max(y0, 1 - kh)); // 地を打ったときの、画面のゆれ（ふだんの y0 は、板のぶん 1 - kh を越えてよい）
       this.ba.e.material.uniforms.uKiri.value.set(x0, 1 - y0 - kh, kw, kh);
     }
     // カメラ: 絵の全体に対する向きを作り、画面に出ている窓だけを切り出す
@@ -369,7 +370,7 @@ export class Heya {
         kubi = 0.5 + Math.tan(Math.atan2(hh - this.take * 1.06 * this.sei, oku / yo) - muku) / (2 * TF), // 頭の先
         mai = clamp(ashi - this.ashiShita, 0, Math.max(0, kubi - atama)) * this.bk,
         agari = mai + (ashi - fi - mai) * this.ita;
-      cam.setViewOffset(W, Hh, sx, (agari - 0.005 * this.gy) * Hh, W, Hh);
+      cam.setViewOffset(W, Hh, sx, (agari - 0.005 * this.gy + (this.yure || 0) * 0.012) * Hh, W, Hh);
       this.ba.yoi.material.uniforms.uYuka.value = 0.3 + agari;
     }
     cam.updateProjectionMatrix();

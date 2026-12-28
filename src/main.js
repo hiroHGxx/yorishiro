@@ -3,8 +3,10 @@ import * as THREE from 'three';
 import {ato, ashiato} from './ashiato.js';
 import {Ba} from './ba.js';
 import {Mitama, yomu} from './mitama.js';
-import {BA, Engi} from './engi.js';
-import {Mizu} from './mizu.js';
+import {BAMEN, Engi} from './engi.js';
+import {kumu} from './kumu.js';
+import {Hi} from './hi.js';
+import {Ji} from './ji.js';
 import {SHIGUSA} from './kata.js';
 import {KAO} from './kao.js';
 import {Kamera} from './kamera.js';
@@ -1949,30 +1951,27 @@ function ichiAwase() {
   akariAwase();
 }
 // 前に頼んだ背景が、場を替えたあとに届いても、替えない
-// ── 二人の場面 ──  SHIGUSA で合わせた演技を、二人で通す。水の絵と音は、こちらで足す
-const engi = {ban: 0, ima: null, mizu: null};
-const baNa = {A: Object.keys(BA.hito).find(k => BA.hito[k].gawa === 'A'), B: Object.keys(BA.hito).find(k => BA.hito[k].gawa === 'B')};
+// ── 二人の場面 ──  SHIGUSA で合わせた演技を、二人で通す。炎と地の揺れの絵と音は、こちらで足す
+const engi = {ban: 0, ima: null, hi: null, ji: null};
 function baKaku(n) {
   n.replaceChildren(
+    el('div', {class: 'nagare'}, ...BAMEN.map(b => teB(b.na, () => engiHajime(b.id), {'aria-pressed': !!engi.ima && engi.ima.ba === b}, b.soe))),
     el(
-      'div',
-      {class: 'nagare'},
-      teB(BA.name, () => engiHajime(), {'aria-pressed': !!engi.ima}, `${WAKU_BY[baNa.A].na} → ${WAKU_BY[baNa.B].na}`)
-    ),
-    el('p', {style: 'font-size:12.5px;line-height:1.7;color:#BDB4CF;margin-top:10px'}, ...nb('二人が向かい合い、|ひと場面を演じます。|いまいる御霊とは、|入れ替わります'))
+      'p',
+      {style: 'font-size:12.5px;line-height:1.7;color:#BDB4CF;margin-top:10px'},
+      ...nb('二人が向かい合い、|ひと場面を演じます。|いまいる御霊とは、|入れ替わります')
+    )
   );
 }
 // 二人の立つ所。いまの主の所をまん中にして、画面の横から少し奥へ向けた線の上に並べる（縦の画面でも、飛んでいく先まで入る）
-function engiBasho() {
+function engiBasho({haba: [USHIRO, MAE], d}) {
   const c = S.nushi ? S.nushi.ne.position : new THREE.Vector3(),
     heyaka = S.tokoro === 'heya',
     migi = _v2.set(1, 0, 0).applyQuaternion(ba.cam.quaternion).setY(0).normalize().clone(),
     migi0 = migi.clone(),
     kaku = ba.w > ba.h ? (heyaka ? 0.22 : 0.3) : heyaka ? 0.5 : 0.62,
     jiku = migi.applyAxisAngle(new THREE.Vector3(0, 1, 0), kaku);
-  const cam = heyaka ? heya.saki() : ba.cam,
-    USHIRO = -1.45, // 放つ側の髪の先
-    MAE = 1.5; // 飛んだ先の頭
+  const cam = heyaka ? heya.saki() : ba.cam;
   let T = heyaka ? heyaTake([{teppenHi: 1.04}]) : S.take * 0.85,
     x = heyaka ? 0 : c.x,
     z = heyaka ? 0 : c.z;
@@ -1992,9 +1991,28 @@ function engiBasho() {
     x += migi0.x * k * m;
     z += migi0.z * k * m;
   }
-  return {T, A: oku(-1.0), B: oku(-1.0 + BA.maai), muki: Math.atan2(jiku.x, jiku.z)};
+  return {T, A: oku(-1.0), B: oku(-1.0 + d.maai), muki: Math.atan2(jiku.x, jiku.z)};
 }
-async function engiHajime() {
+// 術の絵を、演じはじめる前に組む。はじめて描く瞬間に組ませると、炎を放つところで画面が0.2秒止まる（Safari で実測）
+function jutsuJunbi() {
+  if (engi.junbi) return engi.junbi;
+  engi.hi = new Hi();
+  engi.ji = new Ji();
+  engi.nurasu = [...engi.hi.gun.children, ...engi.ji.gun.children]; // まだ一度も描いていない物
+  ba.scene.add(engi.hi.gun, engi.ji.gun);
+  return (engi.junbi = Promise.allSettled([engi.hi, engi.ji].map(o => kumu(ba.r, o.gun, ba.cam, ba.scene))));
+}
+// 組んだだけでは、描く道の支度は終わらない。二人が現れるあいだに、大きさ0で一つずつ描いておく
+function jutsuNurasu() {
+  for (const o of [engi.hi, engi.ji]) {
+    o.gun.visible = engi.nurasu.length > 0;
+    o.u.uTake.value = 0;
+    for (const m of o.gun.children) m.visible = m === engi.nurasu[0];
+  }
+  engi.nurasu.shift();
+}
+async function engiHajime(id = BAMEN[0].id) {
+  const bam = BAMEN.find(b => b.id === id);
   if (S.dan !== 'iru' || S.tokoro === 'kaimaku' || !S.nushi || utsusu) return;
   utaOwari(false);
   utaMachiYame();
@@ -2006,11 +2024,12 @@ async function engiHajime() {
     ac = (engi.ac = new AbortController()),
     yame = () => ban !== engi.ban || S.tokoro === 'kaimaku';
   for (const m of S.hito) damaraseru(m);
-  const b = engiBasho(),
-    ids = [baNa.A, baNa.B],
+  const b = engiBasho(bam),
+    ids = [bam.jutsu, bam.aite], // 左に、火遁を放つほう。場面を続けて見ても、左右が入れ替わらない
     susumi = [0, 0],
     tsugeS = () => tsuge(`二人を迎えに行っています… ${Math.round((susumi[0] + susumi[1]) * 50)}%`, 40, 2);
   let futari = ids.map(id => S.hito.find(h => h.hito.id === id) || null);
+  const e = jutsuJunbi();
   try {
     if (futari.some(m => !m)) {
       tsugeS();
@@ -2024,6 +2043,7 @@ async function engiHajime() {
         })
       );
     }
+    await e;
     if (yame()) throw new DOMException('aborted', 'AbortError');
   } catch (e) {
     ac.abort();
@@ -2041,10 +2061,17 @@ async function engiHajime() {
       [A, b.A, b.muki],
       [B, b.B, b.muki + Math.PI],
     ];
-  // 前の場面のまま向かい合う間合いに立っていれば、その場で始める
+  // 同じ場面をもう一度なら、向かい合ったまま、その場で始める（別の場面は動く幅が違うので、立つ所を決め直す）
   const p = A.ne.position,
     q = B.ne.position,
-    sonomama = S.hito.includes(A) && S.hito.includes(B) && !A.saki && !B.saki && Math.abs(A.take - B.take) < 1e-4 && Math.abs(Math.hypot(q.x - p.x, q.z - p.z) / A.take - BA.maai) < 0.03;
+    sonomama =
+      engi.mae === id &&
+      S.hito.includes(A) &&
+      S.hito.includes(B) &&
+      !A.saki &&
+      !B.saki &&
+      Math.abs(A.take - B.take) < 1e-4 &&
+      Math.abs(Math.hypot(q.x - p.x, q.z - p.z) / A.take - bam.d.maai) < 0.03;
   if (sonomama) {
     b.T = A.take;
     tachi[0][2] = Math.atan2(q.x - p.x, q.z - p.z);
@@ -2053,7 +2080,8 @@ async function engiHajime() {
   S.hito.splice(0, S.hito.length, A, B);
   S.nushi = A;
   S.waku = A.waku;
-  engi.ima = {A, B, t: -1, mae: -1, T: b.T, kieru: 0};
+  engi.mae = id;
+  engi.ima = {A, B, ba: bam, t: -1, mae: -1, T: b.T, kieru: 0};
   for (const [m, [x, z], muki] of tachi) {
     clearTimeout(m.yasumi);
     m.sasoi = 0;
@@ -2061,7 +2089,7 @@ async function engiHajime() {
     m.deta = null;
     m.tatsu(0.2);
     m.kao.setMoto('S');
-    m.engi = new Engi(m);
+    m.engi = new Engi(m, bam);
     m.miruMae = m.miru;
     m.miru = false;
     if (!sonomama) m.setTake(b.T);
@@ -2071,7 +2099,6 @@ async function engiHajime() {
     m.engi.muki = muki - m.muki;
   }
   engiAkari();
-  if (!engi.mizu) ba.scene.add((engi.mizu = new Mizu()).gun);
   engi.ima.matsu = sonomama ? 0.5 : 0.55; // 立ちきってから、ひと呼吸
 }
 function engiAkari() {
@@ -2085,12 +2112,13 @@ function engiAkari() {
 const _v2 = new THREE.Vector3(),
   _v3 = new THREE.Vector3(),
   _v4 = new THREE.Vector3();
-const KOE_BA = [
-  ['mizutame', BA.hanatsu - 32],
-  ['mizuhanatsu', BA.hanatsu],
-  ['mizuataru', BA.ataru],
-  ['chaku', BA.ataru + 14],
+const otoBa = b => [
+  ['hitame', b.hanatsu - 32],
+  ['hihanatsu', b.hanatsu],
+  ['hiataru', b.ukeru],
+  ...(b.chi ? [['jiutsu', b.chi.utsu]] : [['chaku', b.ukeru + 14]]),
 ];
+for (const b of BAMEN) b.oto = otoBa(b);
 // 毎コマ。体を動かす前に、何コマめかを決める
 function engiSusumu(dt) {
   const e = engi.ima;
@@ -2099,8 +2127,9 @@ function engiSusumu(dt) {
     if (e.A.arawaT < 0 && e.B.arawaT < 0) e.matsu -= dt;
     if (e.matsu <= 0) e.t = 0;
   } else e.t += dt;
-  const f = Math.max(0, e.t * BA.fps),
-    nagasa = BA.count / BA.fps,
+  const {d, ukeru, chi, oto: narasu} = e.ba,
+    f = Math.max(0, e.t * d.fps),
+    nagasa = d.count / d.fps,
     w = e.t < 0 ? 0 : clamp(e.t / 0.25, 0, 1) * clamp((nagasa + 0.35 - e.t) / 0.35, 0, 1);
   for (const m of [e.A, e.B]) {
     const n = Math.atan2(Math.sin(m.engi.muki), Math.cos(m.engi.muki)),
@@ -2110,21 +2139,30 @@ function engiSusumu(dt) {
     m.engi.f = f;
     m.engi.w = w * w * (3 - 2 * w);
   }
-  for (const [na, k] of KOE_BA) if (e.mae < k && f >= k) oto.narasu(na);
-  if (e.mae < BA.ataru && f >= BA.ataru) tegotae();
+  for (const [na, k] of narasu) if (e.mae < k && f >= k) oto.narasu(na);
+  for (const k of [ukeru, chi && chi.utsu]) if (k && e.mae < k && f >= k) tegotae();
   e.mae = e.t < 0 ? -1 : f;
   if (e.t > nagasa + 0.35) engiOwari();
 }
-// 体が動いたあと。水は、いまの掌と胸から描く
-function engiMizu() {
+// 体が動いたあと。炎は、いまの指先と胸から描く。地の揺れは、打った拳から相手の足もとへ
+function engiJutsu() {
   const e = engi.ima;
-  if (!e || e.t < 0) return;
-  const {A, B} = e;
-  _v2.setFromMatrixPosition(A.H.LeftHand.matrixWorld).add(_v3.setFromMatrixPosition(A.H.RightHand.matrixWorld)).multiplyScalar(0.5);
-  _v3.setFromMatrixPosition(B.H.Spine2.matrixWorld);
+  heya.yure = 0;
+  if (!e) return;
+  if (e.t < 0) return jutsuNurasu();
+  const {A, B, ba: b, T} = e,
+    fps = b.d.fps;
   _v4.copy(B.ne.position).sub(A.ne.position).normalize();
-  _v2.addScaledVector(_v4, e.T * 0.05);
-  engi.mizu.egaku(e.t, {tame: (BA.hanatsu - 32) / BA.fps, hanatsu: BA.hanatsu / BA.fps, ataru: BA.ataru / BA.fps, te: _v2, mune: _v3, take: e.T});
+  _v2.setFromMatrixPosition(A.H.RightHand.matrixWorld);
+  _v2.addScaledVector(_v4, T * 0.07 * clamp((e.t * fps - b.hanatsu + 6) / 6, 0, 1)); // 突き出したら、手首でなく指の先から
+  _v2.y += T * 0.03;
+  _v3.setFromMatrixPosition(B.H.Spine2.matrixWorld);
+  engi.hi.egaku(e.t, {tame: b.tame / fps, hanatsu: b.hanatsu / fps, ataru: b.ukeru / fps, te: _v2, mune: _v3, take: T, tobu: !b.chi});
+  if (!b.chi) return;
+  _v2.setFromMatrixPosition(B.H.LeftHand.matrixWorld);
+  _v3.setFromMatrixPosition(A.H.LeftFoot.matrixWorld).add(_v4.setFromMatrixPosition(A.H.RightFoot.matrixWorld)).multiplyScalar(0.5);
+  engi.ji.egaku(e.t, {utsu: b.chi.utsu / fps, ataru: b.chi.ataru / fps, ken: _v2, ashi: _v3, take: T});
+  if (S.tokoro === 'heya' && !yurui.matches) heya.yure = engi.ji.yure(e.t, b.chi.utsu / fps);
 }
 function engiHodoku() {
   const e = engi.ima;
@@ -2136,7 +2174,9 @@ function engiHodoku() {
     m.miru = m.miruMae;
     m.jidou = true;
   }
-  engi.mizu.kesu();
+  engi.hi.kesu();
+  engi.ji.kesu();
+  heya.yure = 0;
 }
 function engiOwari() {
   engiHodoku();
@@ -3583,7 +3623,7 @@ function koma(t) {
     _v.copy(m.ne.position).project(ba.cam);
     ba.uwa.yoseru(m, x, y, dt, !soto && m.miesou > 0.5, (-_v.y * 0.5 + 0.5) * ba.h);
   }
-  engiMizu();
+  engiJutsu();
   if (aruiteru) akariAwase();
   {
     let r = 0;
