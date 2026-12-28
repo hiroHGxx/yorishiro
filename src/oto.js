@@ -533,6 +533,22 @@ export class Oto {
         this._zatsu(t, 0.07, 1500, 0.9, 0.16, {to: 3600});
         this._zatsu(t + 0.05, 0.05, 2600, 1.2, 0.08);
         break;
+      // 水遁: 溜める・放つ・当たる
+      case 'mizutame':
+        this._zatsu(t, 1.0, 260, 1.4, 0.2, {to: 1300, a: 0.7, hib: 0.2});
+        for (let i = 0; i < 9; i++) this._ne(t + 0.1 + i * 0.11, 420 + Math.random() * 500, 0.07, 0.05 + i * 0.006, {to: 1100 + Math.random() * 500});
+        break;
+      case 'mizuhanatsu':
+        this._zatsu(t, 0.75, 1500, 0.5, 0.5, {to: 420, a: 0.03, hib: 0.25});
+        this._zatsu(t, 0.6, 5200, 0.6, 0.16, {to: 2600, a: 0.04});
+        this._ne(t, 150, 0.35, 0.3, {to: 62});
+        break;
+      case 'mizuataru':
+        this._zatsu(t, 0.4, 700, 0.5, 0.65, {to: 200, hib: 0.3});
+        this._zatsu(t + 0.03, 0.9, 3600, 0.6, 0.2, {to: 900, a: 0.02, hib: 0.3});
+        this._ne(t, 120, 0.22, 0.5, {to: 46});
+        for (let i = 0; i < 12; i++) this._ne(t + 0.35 + Math.random() * 0.8, 700 + Math.random() * 900, 0.045, 0.045, {to: 1500 + Math.random() * 700});
+        break;
       case 'sha':
         this._zatsu(t, 0.016, 3400, 1.1, 0.5);
         this._ne(t, 190, 0.03, 0.3, {to: 110});

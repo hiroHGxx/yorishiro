@@ -7,6 +7,7 @@ import {kumiHodoki} from './ugoki.js';
 import {restPose} from './usdz.js';
 import {kumu} from './kumu.js';
 import {ato, mb} from './ashiato.js';
+import {TASU, shinpan, teNoMoto, shitaku, yubiShitaku} from './engi.js';
 
 export const KURA = 'https://kura.vibe.co.jp/model3d/';
 export const SEI = 1.95; // 公式モデルの背丈（モデル単位）。この値で割って「丈」に合わせる
@@ -87,8 +88,8 @@ function omoteZai(z, na) {
 // 公式モデルには、走る・かがむときなどの布や髪の補正が全部入っている（多い子で 218 個・18MB）。この道具の動きで一度も効かないものは外す。
 // 動かす量がどの点でも 0 の「空の形」も多い（残したもののうち六割）。これも外す。衣の多くは、変形そのものが要らなくなる。
 // 残りの数は 5・10・24 にそろえる。変形の数が違うたびに描画の手順（シェーダー）を一から組み立てることになり、はじめて開いたときの待ちがそこで決まるため。
-const KAO_KAGI = new RegExp(`^(${KAGI.join('|')})(_SurfaceMid|_Lid[1-7])?$`),
-  KAZU = [5, 10, 24];
+const KAO_KAGI = new RegExp(`^(${KAGI.join('|')})(_SurfaceMid|_Lid[1-7])?$|^(${TASU.join('|')})$`),
+  KAZU = [5, 10, 24, 32, 40];
 const TSUKAU = new Set(['Flow_Idle', 'Idle', 'Flow_Walk', 'Walk', 'Flow_Run', ...SHIGUSA.flatMap(d => d.clip || [])]);
 function kara(g, i) {
   for (const a in g.morphAttributes) {
@@ -318,7 +319,17 @@ async function uketoru(f, {susumi, signal}) {
     if (signal) signal.removeEventListener('abort', yame);
   }
 }
-export async function yomu(f, {susumi, signal} = {}) {
+export async function yomu(f, {susumi, signal, id} = {}) {
+  if (id && shinpan(f)) {
+    // 新しい版。手の支度（咲耶は、於兎の手を借りる）をしてから渡す
+    const te = teNoMoto(id),
+      [g, moto] = await Promise.all([yomu(f, {susumi, signal, id: 0}), te ? yomu(te, {signal, id: 0}) : null]);
+    shitaku(id, g, moto);
+    kuchiTojiru(g);
+    karuku(g);
+    susumi && susumi(1);
+    return g;
+  }
   let buf = null;
   const t0 = performance.now();
   for (let kai = 0; !buf; kai++) {
@@ -334,6 +345,7 @@ export async function yomu(f, {susumi, signal} = {}) {
   }
   ato(`迎えた ${f} ${mb(buf.byteLength)} ${((performance.now() - t0) / 1000).toFixed(1)}秒`);
   const g = await loader.parseAsync(buf, '');
+  if (id === 0) return g;
   kuchiTojiru(g); // 表情の部品を軽くする前に
   karuku(g);
   kaoNarasu(g);
@@ -432,6 +444,7 @@ export class Mitama {
     this.tane = Math.random() * 100; // arawaT: 0=いない … 1=いる（-1 は動いていない）
     this.kage = kageIta();
     this.ne.add(this.kage);
+    if (shinpan(m.f)) yubiShitaku(this);
     this.tatsu(0);
     this.mixer.update(0.001);
     this._hikaeru();
@@ -826,6 +839,7 @@ export class Mitama {
 
   // ── 毎コマ ──
   update(dt, cam) {
+    if (this.engi) this.engi.modosu();
     this.t += dt;
     if (this.takeTo) {
       const a = this.take + (this.takeTo - this.take) * (1 - Math.exp(-dt * 7));
@@ -1004,9 +1018,10 @@ export class Mitama {
     this._miru(dt, cam);
     this.kao.update(dt, this.koe());
     this._kage(hop);
+    if (this.engi) this.engi.oku();
 
     // 手持ちぶさたのときの、小さなしぐさ
-    if (!this.shigusaId && !this.saki && !this.tsumande && this.mukiTo === null && this.arawaT < 0 && (this.hima -= dt) <= 0) {
+    if (!this.engi && !this.shigusaId && !this.saki && !this.tsumande && this.mukiTo === null && this.arawaT < 0 && (this.hima -= dt) <= 0) {
       this.hima = 9 + Math.random() * 9;
       this.himaShigusa && this.himaShigusa();
     }

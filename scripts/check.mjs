@@ -1,7 +1,7 @@
 // 検め — 焼いた index.html を手元の Chrome で開き、ひと通りさわって確かめる（約1分）
 //   node scripts/build.mjs && node scripts/check.mjs           全部
 //   node scripts/check.mjs shiraberu tooshi osoi kotowari naosu iphone nokosu sumi hiroi futari tsukue  えらんで（組を分けて並べると速い）
-// shiraberu: 書類だけの検査／tooshi: 開幕から動画まで／osoi: 遅い回線・途切れる回線／kotowari: 端末の問いかけを断られたとき／naosu: 置き直し・迷ったときの案内・カメラを切られたとき／iphone: iPhone らしい条件（震えない・端末のARがある・遅れる許し・黙って止まる映像・持ち替え・絵の土台が落ちる・調子の控え）／nokosu: 歌を一曲まるごと録る・3:4 の写真・アプリの中の窓・掛け合い・なでる／sumi: めったに重ならない順番と条件（続けて替える・支度の途中で裏へ回る・傾きが途切れる・構えたまま座ったままARへ渡る…）／sanban: 押していた指・歌の頼みの行き先・歩きと持ち替えと板の重なり／miekata: 背景の部屋で寄せる・板をひらく・並ぶとき、顔と体が画面に見えているか／dousa: 首・手・口の動きと、撮る釦／hiroi: 画面の大きさ4種／futari: ふたり・三人の吹き出しが隣の頭に掛からない／tsukue: 模擬の机で留まるか（画素で測る）
+// shiraberu: 書類だけの検査／tooshi: 開幕から動画まで／osoi: 遅い回線・途切れる回線／kotowari: 端末の問いかけを断られたとき／naosu: 置き直し・迷ったときの案内・カメラを切られたとき／iphone: iPhone らしい条件（震えない・端末のARがある・遅れる許し・黙って止まる映像・持ち替え・絵の土台が落ちる・調子の控え）／nokosu: 歌を一曲まるごと録る・3:4 の写真・アプリの中の窓・掛け合い・なでる／sumi: めったに重ならない順番と条件（続けて替える・支度の途中で裏へ回る・傾きが途切れる・構えたまま座ったままARへ渡る…）／sanban: 押していた指・歌の頼みの行き先・歩きと持ち替えと板の重なり／miekata: 背景の部屋で寄せる・板をひらく・並ぶとき、顔と体が画面に見えているか／dousa: 首・手・口の動きと、撮る釦／bamen: 二人の場面／hiroi: 画面の大きさ4種／futari: ふたり・三人の吹き出しが隣の頭に掛からない／tsukue: 模擬の机で留まるか（画素で測る）
 // kura: 公式の素材蔵に、御霊と背景がいまも在るか（網が要る。名を挙げたときだけ動く。公式が3Dを差し替えると住所が変わる）
 import {build} from 'esbuild';
 import puppeteer from 'puppeteer-core';
@@ -362,7 +362,7 @@ async function tooshi() {
   for (const [i, n] of [
     [2, '顔'],
     [3, '歌と舞'],
-    [4, '置き方'],
+    [5, '置き方'],
   ]) {
     await p.tap(`#danS button:nth-child(${i})`);
     await machi(p, 250);
@@ -3763,7 +3763,7 @@ async function miekata() {
           await yoseru(p, y);
           await machi(p, 600);
           const mae = (await kaoMiru(p))[0];
-          for (const fuda of [2, 3, 4, 0]) {
+          for (const fuda of [2, 3, 4, 5, 0]) {
             if (fuda) {
               await p.evaluate(() => document.getElementById('itaS').hidden && document.getElementById('bShigusa').click());
               await p.evaluate(i => document.querySelector(`#danS button:nth-child(${i})`).click(), fuda);
@@ -3774,7 +3774,7 @@ async function miekata() {
             n++;
             if (r.ago > ita || r.ue < 0)
               o.push(
-                `${heya} ${y}倍 ${['御霊', '', '顔', '歌と舞', '置き方'][fuda]}: 顎${Math.round(r.ago)} 板${Math.round(ita)} 頭${Math.round(r.ue)}`
+                `${heya} ${y}倍 ${['御霊', '', '顔', '歌と舞', '場面', '置き方'][fuda]}: 顎${Math.round(r.ago)} 板${Math.round(ita)} 頭${Math.round(r.ue)}`
               );
           }
           await p.evaluate(() => document.querySelector('#itaM [data-toji]').click());
@@ -4576,7 +4576,7 @@ async function dousa() {
         .catch(() => 0);
       await owari(
         b,
-        naka.roku && naka.fuda === '1100' && naka.kakureru && naka.kao && /^0:0[1-3]$/.test(naka.ji) && sg.join() === 'banzai,true' && byou > 1.5,
+        naka.roku && naka.fuda === '11010' /* 歌と舞・置き方は録るあいだ休む。場面は録りながら通せる */ && naka.kakureru && naka.kao && /^0:0[1-3]$/.test(naka.ji) && sg.join() === 'banzai,true' && byou > 1.5,
         `押して録り、しぐさをさせ、もう一度押して止める ${w}×${h}`,
         JSON.stringify({...naka, sg, byou}),
         ayamari
@@ -4648,6 +4648,98 @@ async function dousa() {
   await narabete(sagyou, 'dousa');
 }
 
+// ── 二人の場面（2026-12-28 SHIGUSA から渡した演技） ──
+// 札から始まって、ひとりでに終わる／骨の場所が渡した物と合う／途中でやめられる／録れる／細い画面でも札が収まる
+async function bamen() {
+  const B = JSON.parse(readFileSync(join(NE, 'src/data/bamen.json'))),
+    hajimeru = async p => {
+      await p.evaluate(() => void __yori.engiHajime());
+      await p.waitForFunction(() => __yori.engi.ima && __yori.engi.ima.t > 0, {timeout: 30000});
+    },
+    owaru = p => p.waitForFunction(() => !__yori.engi.ima, {timeout: 25000}).then(() => true, () => false), // prettier-ignore
+    futsuu = p =>
+      p.evaluate(() => !__yori.engi.mizu.gun.visible && __yori.S.hito.every(h => !h.engi && h.jidou && h.miru && Math.abs(h.uki.position.y) < 0.02 && h.uki.quaternion.w > 0.99));
+  const sagyou = [
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka', d: 1});
+      await heyaHe(p);
+      await p.tap('#bShigusa');
+      await machi(p, 400);
+      await osuJi(p, '#danS button', '場面');
+      await machi(p, 300);
+      await p.evaluate(() => document.querySelector('#nakaS .te').click());
+      const tatta = await p.waitForFunction(() => __yori.engi.ima && __yori.engi.ima.t > 0, {timeout: 30000}).then(() => true, () => false), // prettier-ignore
+        dare = await p.evaluate(() => __yori.S.hito.map(h => h.hito.id).join()),
+        t = Date.now(),
+        o = await owaru(p);
+      await machi(p, 400);
+      await owari(b, tatta && dare === Object.keys(B.hito).sort((x, y) => (B.hito[x].gawa < B.hito[y].gawa ? -1 : 1)).join() && o && (await futsuu(p)), '場面: 札を押すと二人が演じ、終わるとふだんの立ち姿に戻る', `${dare} ${((Date.now() - t) / 1000).toFixed(1)}秒`, ayamari); // prettier-ignore
+    },
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#sakuya', d: 1});
+      await heyaHe(p);
+      await hajimeru(p);
+      // 時を止めて、渡した骨の場所と比べる（背丈に対する割合）
+      const r = await p.evaluate(async hito => {
+        const e = __yori.engi.ima,
+          koma = () => new Promise(r => requestAnimationFrame(r)),
+          o = {max: 0, na: ''};
+        let T = 0;
+        Object.defineProperty(e, 't', {get: () => T, set() {}, configurable: true});
+        for (const f of Object.keys(Object.values(hito)[0].ten).map(Number)) {
+          if (f < 8 || f > 262) continue;
+          T = f / 30;
+          for (let i = 0; i < 3; i++) await koma();
+          for (const m of [e.A, e.B]) {
+            const inv = m.ne.matrixWorld.clone().invert(),
+              hone = {};
+            m.karada.traverse(b => b.isBone && (hone[b.name] = b));
+            for (const [k, v] of Object.entries(hito[m.hito.id].ten[f])) {
+              const n = k.replace('@', ''),
+                q = m.ne.position.clone().setFromMatrixPosition((m.H[n] || hone[n]).matrixWorld).applyMatrix4(inv).toArray(), // prettier-ignore
+                d = Math.hypot(...v.map((a, i) => a - q[i] / m.take));
+              if (d > o.max) [o.max, o.na] = [d, `${m.hito.id} ${k} ${f}コマ`];
+            }
+          }
+        }
+        return o;
+      }, B.hito);
+      await owari(b, r.max > 0 && r.max < 0.002, '場面: 骨の場所が、SHIGUSA で決めた所と合う', `いちばん大きい差 ${(r.max * 100).toFixed(2)}% ${r.na}`, ayamari);
+    },
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#sakuya', d: 1});
+      await heyaHe(p);
+      await hajimeru(p);
+      await p.waitForFunction(() => __yori.engi.ima.t > 2.7, {timeout: 9000});
+      await p.evaluate(() => __yori.utaOwari(false));
+      await machi(p, 400);
+      const yameta = await futsuu(p);
+      await p.tap('#douga');
+      await machi(p, 500);
+      await hajimeru(p);
+      const o = await owaru(p),
+        roku = await p.evaluate(() => __yori.naka().rokuA);
+      await p.tap('#douga');
+      const v = await p.waitForFunction(() => document.querySelector('#uE video')?.videoWidth, {timeout: 15000}).then(() => true, () => false); // prettier-ignore
+      await owari(b, yameta && o && roku && v, '場面: 途中でやめられる。もう一度始めて、終わりまで録れる', JSON.stringify({yameta, o, roku, v}), ayamari);
+    },
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#uka', w: 320, h: 568, d: 1});
+      await heyaHe(p);
+      await p.tap('#bShigusa');
+      await machi(p, 400);
+      const r = await p.evaluate(() => {
+        const t = document.getElementById('danS').getBoundingClientRect(),
+          k = [...document.querySelectorAll('#danS button')].map(x => x.getBoundingClientRect());
+        return {n: k.length, deru: k.some(x => x.left < t.left - 1 || x.right > innerWidth), oru: k.some(x => x.height > 60), oshi: Math.min(...k.map(x => Math.min(x.width, x.height))) | 0};
+      });
+      await p.screenshot({path: join(DERU, '12-bamen-320.jpg'), type: 'jpeg', quality: 85});
+      await owari(b, r.n === 5 && !r.deru && !r.oru && r.oshi >= 24, '場面: 幅320でも、五つの札が一列に収まる', JSON.stringify(r), ayamari);
+    },
+  ];
+  await narabete(sagyou, 'bamen');
+}
+
 const t0 = Date.now(),
   sigoto = [];
 if (suru('shiraberu')) {
@@ -4666,6 +4758,7 @@ if (suru('sanban')) sigoto.push(sanban());
 if (suru('karada')) sigoto.push(karada());
 if (suru('dousa')) sigoto.push(dousa());
 if (suru('miekata')) sigoto.push(miekata());
+if (suru('bamen')) sigoto.push(bamen());
 if (nani.includes('kura')) sigoto.push(kuraAru());
 if (suru('hiroi'))
   sigoto.push(

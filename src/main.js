@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import {ato, ashiato} from './ashiato.js';
 import {Ba} from './ba.js';
 import {Mitama, yomu} from './mitama.js';
+import {BA, Engi} from './engi.js';
+import {Mizu} from './mizu.js';
 import {SHIGUSA} from './kata.js';
 import {KAO} from './kao.js';
 import {Kamera} from './kamera.js';
@@ -182,7 +184,7 @@ const tegotae = (() => {
 async function tsukuru(w, {susumi, signal, take = S.take} = {}) {
   moji([700, w.e.serifu.join('')]); // 吹き出しと名札の書体も、いっしょに迎える
   fudaMoji([w.e.na]);
-  const g = await yomu(w.m.f, {susumi, signal});
+  const g = await yomu(w.m.f, {susumi, signal, id: w.e.id});
   const m = new Mitama(w.e, w.m, g, {take});
   m.waku = w;
   m.koe = () => Math.max(oto.kuchi(m), m.utau ? oto.utaKuchi() : 0);
@@ -280,7 +282,7 @@ function kakeaiYame() {
   kakeai.ban = (kakeai.ban || 0) + 1;
 }
 function kakeai(m) {
-  if (mai.mai || S.tokoro === 'kaimaku' || S.dan !== 'iru') return false;
+  if (mai.mai || engi.ima || S.tokoro === 'kaimaku' || S.dan !== 'iru') return false;
   const aite = k => S.hito.find(h => h !== m && h.hito.id === k.kumi.find(i => i !== m.hito.id) && h.arawaT < 0 && h.miesou === 1 && !h.tsumande);
   let k = null;
   for (const x of KAKEAI)
@@ -383,7 +385,7 @@ const yasumu = (m, sec) => {
 };
 function hima(m) {
   // 手持ちぶさたのときの小さな動き
-  if (mai.mai || m.tsumande) return;
+  if (mai.mai || engi.ima || m.tsumande) return;
   const h = S.hito.filter(x => x !== m),
     r = Math.random();
   if (h.length && r < 0.3 && performance.now() - (kakeai.t || 0) > 45000 && !oto.shabetteru && kakeai(m)) return;
@@ -978,7 +980,7 @@ const TEBIKI = [
   ['tsumanda', '体をつまむと動かせます。|二本指で大きさと向き', '体をつまむと動かせます。|二本指で寄れます'],
 ];
 function tebiki() {
-  if (S.tokoro === 'kaimaku' || S.dan !== 'iru' || mai.mai || !$('utsushi').hidden) return;
+  if (S.tokoro === 'kaimaku' || S.dan !== 'iru' || mai.mai || engi.ima || !$('utsushi').hidden) return;
   const t = TEBIKI.find(([k]) => !OBOE.get(k));
   if (t) tsuge((S.tokoro === 'heya' && t[2]) || t[1], 7, 1);
 }
@@ -1025,6 +1027,7 @@ const yukaTen = (x, y, out = _w, cam) => {
   return r.intersectPlane(men, out) && r.origin.distanceTo(out) < 6 ? out : null;
 };
 function daredaro(x, y) {
+  if (engi.ima) return null; // 演じているあいだは、触れても崩さない
   const r = senHiku(x, y);
   let best = null,
     bd = 1e9;
@@ -1128,7 +1131,7 @@ function ikisaki(m, x, z, mae) {
 // 並ぶ途中で触れられると、身ぶりでこたえるために足を止める。仲間に掛かったままなら、みんなの手があいたところで、となりまで歩く
 let yoketa = 0;
 function kasanariMiru() {
-  if (S.tokoro !== 'heya' || S.hito.length < 2 || mai.mai || te || performance.now() - yoketa < 6000) return;
+  if (S.tokoro !== 'heya' || S.hito.length < 2 || mai.mai || engi.ima || te || performance.now() - yoketa < 6000) return;
   if (S.hito.some(m => m.saki || m.shigusaId || m.tsumande || m.deta || m.saraba || m.takeTo || m.arawaT >= 0)) return;
   for (const m of S.hito) {
     const p = m.ne.position;
@@ -1290,7 +1293,7 @@ const hanasu = e => {
     kotae(t.m);
     return;
   }
-  if (S.tokoro === 'kaimaku' || !S.nushi || mai.mai) return;
+  if (S.tokoro === 'kaimaku' || !S.nushi || mai.mai || engi.ima) return;
   const y = yukaTen(e.clientX, e.clientY);
   if (!y) return;
   const p = ikisaki(S.nushi, y.x, y.z, S.nushi.ne.position);
@@ -1353,6 +1356,7 @@ const DAN = [
   ['te', 'しぐさ'],
   ['kao', '顔'],
   ['uta', '歌と舞'],
+  ['ba', '場面'],
   ['oki', '置き方'],
 ];
 let danIma = 'te',
@@ -1527,7 +1531,7 @@ function danKaku() {
 }
 function danKaku2() {
   // 録っているあいだに使えるのは、しぐさと顔だけ。歌・背景・置き直し・端末のARは、録っているものを壊す
-  const yasumi = id => rokuA && !['te', 'kao'].includes(id);
+  const yasumi = id => rokuA && !['te', 'kao', 'ba'].includes(id);
   if (yasumi(danIma)) danIma = 'te';
   $('danS').replaceChildren(
     ...DAN.map(([id, na]) =>
@@ -1625,6 +1629,7 @@ function danKaku2() {
       )
     );
   else if (danIma === 'uta') utaKaku(n, m);
+  else if (danIma === 'ba') baKaku(n);
   else okiKaku(n, m, dare);
 }
 const narabi = (n, b, on) => {
@@ -1799,6 +1804,7 @@ async function utau(u) {
     }, 5200);
 }
 function utaOwari(namida = true) {
+  engiYame(); // 歌をやめる所は、どれも、場面をやめる所でもある（替わる・加わる・場を移る・しぐさをえらぶ）
   const on = mai.mai;
   if (rokuA && rokuTsuzuku) rokuToji(rokuga.byou < 1.2); // 歌ごと録っている途中なら、録るのもここまで（歌の無い録画を続けない）
   utau.ban = (utau.ban || 0) + 1; // まだ支度をしている歌も、ここでやめる
@@ -1943,6 +1949,210 @@ function ichiAwase() {
   akariAwase();
 }
 // 前に頼んだ背景が、場を替えたあとに届いても、替えない
+// ── 二人の場面 ──  SHIGUSA で合わせた演技を、二人で通す。水の絵と音は、こちらで足す
+const engi = {ban: 0, ima: null, mizu: null};
+const baNa = {A: Object.keys(BA.hito).find(k => BA.hito[k].gawa === 'A'), B: Object.keys(BA.hito).find(k => BA.hito[k].gawa === 'B')};
+function baKaku(n) {
+  n.replaceChildren(
+    el(
+      'div',
+      {class: 'nagare'},
+      teB(BA.name, () => engiHajime(), {'aria-pressed': !!engi.ima}, `${WAKU_BY[baNa.A].na} → ${WAKU_BY[baNa.B].na}`)
+    ),
+    el('p', {style: 'font-size:12.5px;line-height:1.7;color:#BDB4CF;margin-top:10px'}, ...nb('二人が向かい合い、|ひと場面を演じます。|いまいる御霊とは、|入れ替わります'))
+  );
+}
+// 二人の立つ所。いまの主の所をまん中にして、画面の横から少し奥へ向けた線の上に並べる（縦の画面でも、飛んでいく先まで入る）
+function engiBasho() {
+  const c = S.nushi ? S.nushi.ne.position : new THREE.Vector3(),
+    heyaka = S.tokoro === 'heya',
+    migi = _v2.set(1, 0, 0).applyQuaternion(ba.cam.quaternion).setY(0).normalize().clone(),
+    migi0 = migi.clone(),
+    kaku = ba.w > ba.h ? (heyaka ? 0.22 : 0.3) : heyaka ? 0.5 : 0.62,
+    jiku = migi.applyAxisAngle(new THREE.Vector3(0, 1, 0), kaku);
+  const cam = heyaka ? heya.saki() : ba.cam,
+    USHIRO = -1.45, // 放つ側の髪の先
+    MAE = 1.5; // 飛んだ先の頭
+  let T = heyaka ? heyaTake([{teppenHi: 1.04}]) : S.take * 0.85,
+    x = heyaka ? 0 : c.x,
+    z = heyaka ? 0 : c.z;
+  const oku = k => [x + jiku.x * k * T, z + jiku.z * k * T],
+    px = k => {
+      const [X, Z] = oku(k);
+      return _v3.set(X, T * 0.5, Z).project(cam).x * 0.5 + 0.5;
+    };
+  // 両の端が画面に入るまで、縮めて、横へ寄せる
+  for (let i = 0; i < 6; i++) {
+    const a = px(USHIRO),
+      b = px(MAE);
+    if (!(b > a)) break; // 端がカメラの後ろへ回るほど近い。いまの所のまま
+    T = Math.max(heyaka ? 0 : 0.08, T * Math.min(1, 0.94 / (b - a)));
+    const k = ((0.5 - (px(USHIRO) + px(MAE)) / 2) / (px(MAE) - px(USHIRO))) * (MAE - USHIRO) * T,
+      m = Math.max(0.3, Math.cos(kaku));
+    x += migi0.x * k * m;
+    z += migi0.z * k * m;
+  }
+  return {T, A: oku(-1.0), B: oku(-1.0 + BA.maai), muki: Math.atan2(jiku.x, jiku.z)};
+}
+async function engiHajime() {
+  if (S.dan !== 'iru' || S.tokoro === 'kaimaku' || !S.nushi || utsusu) return;
+  utaOwari(false);
+  utaMachiYame();
+  mukaeYame();
+  kakeaiYame();
+  itaTojiru();
+  oto.okosu();
+  const ban = engi.ban,
+    ac = (engi.ac = new AbortController()),
+    yame = () => ban !== engi.ban || S.tokoro === 'kaimaku';
+  for (const m of S.hito) damaraseru(m);
+  const b = engiBasho(),
+    ids = [baNa.A, baNa.B],
+    susumi = [0, 0],
+    tsugeS = () => tsuge(`二人を迎えに行っています… ${Math.round((susumi[0] + susumi[1]) * 50)}%`, 40, 2);
+  let futari = ids.map(id => S.hito.find(h => h.hito.id === id) || null);
+  try {
+    if (futari.some(m => !m)) {
+      tsugeS();
+      futari = await Promise.all(
+        futari.map((m, i) => {
+          if (m) {
+            susumi[i] = 1;
+            return m;
+          }
+          return tsukuru(WAKU_BY[ids[i]], {signal: ac.signal, take: b.T, susumi: v => ((susumi[i] = v), ban === engi.ban && tsugeS())});
+        })
+      );
+    }
+    if (yame()) throw new DOMException('aborted', 'AbortError');
+  } catch (e) {
+    ac.abort();
+    for (const m of await Promise.all(futari.map(m => Promise.resolve(m).catch(() => null)))) if (m && !S.hito.includes(m)) m.suteru();
+    if (e.name !== 'AbortError') {
+      ato(`場面を始められない ${e.name} ${e.message}`);
+      if (ban === engi.ban) tsuge('二人を迎えられませんでした。|電波のよい所で、|もう一度どうぞ', 5, 3);
+    } else if (ban === engi.ban) tsugeKesu();
+    return;
+  }
+  tsugeKesu();
+  for (const m of [...S.hito]) if (!futari.includes(m)) noku(m, 0.7);
+  const [A, B] = futari,
+    tachi = [
+      [A, b.A, b.muki],
+      [B, b.B, b.muki + Math.PI],
+    ];
+  // 前の場面のまま向かい合う間合いに立っていれば、その場で始める
+  const p = A.ne.position,
+    q = B.ne.position,
+    sonomama = S.hito.includes(A) && S.hito.includes(B) && !A.saki && !B.saki && Math.abs(A.take - B.take) < 1e-4 && Math.abs(Math.hypot(q.x - p.x, q.z - p.z) / A.take - BA.maai) < 0.03;
+  if (sonomama) {
+    b.T = A.take;
+    tachi[0][2] = Math.atan2(q.x - p.x, q.z - p.z);
+    tachi[1][2] = tachi[0][2] + Math.PI;
+  }
+  S.hito.splice(0, S.hito.length, A, B);
+  S.nushi = A;
+  S.waku = A.waku;
+  engi.ima = {A, B, t: -1, mae: -1, T: b.T, kieru: 0};
+  for (const [m, [x, z], muki] of tachi) {
+    clearTimeout(m.yasumi);
+    m.sasoi = 0;
+    m.erandaTe = null;
+    m.deta = null;
+    m.tatsu(0.2);
+    m.kao.setMoto('S');
+    m.engi = new Engi(m);
+    m.miruMae = m.miru;
+    m.miru = false;
+    if (!sonomama) m.setTake(b.T);
+    if (!sonomama) tatasu(m, x, z, muki, {oto: m === A, sec: 1.25});
+    m.jidou = false;
+    m.mukiTo = null;
+    m.engi.muki = muki - m.muki;
+  }
+  engiAkari();
+  if (!engi.mizu) ba.scene.add((engi.mizu = new Mizu()).gun);
+  engi.ima.matsu = sonomama ? 0.5 : 0.55; // 立ちきってから、ひと呼吸
+}
+function engiAkari() {
+  const {A, B, T} = engi.ima,
+    p = A.ne.position,
+    q = B.ne.position,
+    muki = S.tokoro === 'kamera' ? S.akariMuki || 0 : ((S.tokoro === 'heya' ? HEYA_BY[S.heya].kg : -27) * Math.PI) / 180 + 0.46;
+  ba.sasu(p.x + (q.x - p.x) * 1.1, p.z + (q.z - p.z) * 1.1, T, muki);
+  ba.kageHiro(T * 2.6);
+}
+const _v2 = new THREE.Vector3(),
+  _v3 = new THREE.Vector3(),
+  _v4 = new THREE.Vector3();
+const KOE_BA = [
+  ['mizutame', BA.hanatsu - 32],
+  ['mizuhanatsu', BA.hanatsu],
+  ['mizuataru', BA.ataru],
+  ['chaku', BA.ataru + 14],
+];
+// 毎コマ。体を動かす前に、何コマめかを決める
+function engiSusumu(dt) {
+  const e = engi.ima;
+  if (!e) return;
+  if (e.matsu > 0) {
+    if (e.A.arawaT < 0 && e.B.arawaT < 0) e.matsu -= dt;
+    if (e.matsu <= 0) e.t = 0;
+  } else e.t += dt;
+  const f = Math.max(0, e.t * BA.fps),
+    nagasa = BA.count / BA.fps,
+    w = e.t < 0 ? 0 : clamp(e.t / 0.25, 0, 1) * clamp((nagasa + 0.35 - e.t) / 0.35, 0, 1);
+  for (const m of [e.A, e.B]) {
+    const n = Math.atan2(Math.sin(m.engi.muki), Math.cos(m.engi.muki)),
+      k = e.t < 0 ? 1 - Math.exp(-dt * 9) : 1; // 向かい合うほうへ、残りの向きを回す
+    m.muki += n * k;
+    m.engi.muki = n * (1 - k);
+    m.engi.f = f;
+    m.engi.w = w * w * (3 - 2 * w);
+  }
+  for (const [na, k] of KOE_BA) if (e.mae < k && f >= k) oto.narasu(na);
+  if (e.mae < BA.ataru && f >= BA.ataru) tegotae();
+  e.mae = e.t < 0 ? -1 : f;
+  if (e.t > nagasa + 0.35) engiOwari();
+}
+// 体が動いたあと。水は、いまの掌と胸から描く
+function engiMizu() {
+  const e = engi.ima;
+  if (!e || e.t < 0) return;
+  const {A, B} = e;
+  _v2.setFromMatrixPosition(A.H.LeftHand.matrixWorld).add(_v3.setFromMatrixPosition(A.H.RightHand.matrixWorld)).multiplyScalar(0.5);
+  _v3.setFromMatrixPosition(B.H.Spine2.matrixWorld);
+  _v4.copy(B.ne.position).sub(A.ne.position).normalize();
+  _v2.addScaledVector(_v4, e.T * 0.05);
+  engi.mizu.egaku(e.t, {tame: (BA.hanatsu - 32) / BA.fps, hanatsu: BA.hanatsu / BA.fps, ataru: BA.ataru / BA.fps, te: _v2, mune: _v3, take: e.T});
+}
+function engiHodoku() {
+  const e = engi.ima;
+  engi.ima = null;
+  if (!e) return;
+  for (const m of [e.A, e.B]) {
+    if (m.engi) m.engi.modosu();
+    m.engi = null;
+    m.miru = m.miruMae;
+    m.jidou = true;
+  }
+  engi.mizu.kesu();
+}
+function engiOwari() {
+  engiHodoku();
+  akariAwase();
+  if (!rokuA && !OBOE.get('bamen')) {
+    OBOE.set('bamen', 1);
+    tsuge('もう一度見るなら、|「しぐさ」の「場面」から', 5, 1);
+  }
+}
+// 途中でやめる（迎えに行っている途中でも）
+function engiYame() {
+  engi.ban++;
+  if (engi.ac) engi.ac.abort();
+  engi.ac = null;
+  if (engi.ima) engiHodoku();
+}
 function heyaKaeYame() {
   heyaKae.ban = (heyaKae.ban || 0) + 1;
 }
@@ -2208,6 +2418,7 @@ function narabe(shin, sokuza) {
   if (S.tokoro !== 'heya') return;
   const n = S.hito.length;
   if (!n) return;
+  engiYame(); // 並べ直すなら、場面はそこまで
   const h = HEYA_BY[S.heya],
     ma = [0, 0.84, 0.77][n - 1],
     t = heyaTake(S.hito);
@@ -2853,7 +3064,7 @@ function chou() {
     el(
       'p',
       {class: 'chii'},
-      '御霊の3D・歌・背景：『月蝕綺譚』公式の素材蔵（3Dフィギュア：シャックさん）／動き：Quaternius（CC0）。声は、公式の声の見本をもとに作った合成音声です。見本を使えない御霊は、性格の説明から起こした見立ての声です。公式の声優・配役ではありません。'
+      '御霊の3D・歌・背景：『月蝕綺譚』公式の素材蔵（3Dフィギュア：シャックさん）／咲耶と於兎の3D：月蝕綺譚 © Studio\u00a0VIBE／CC BY 4.0（改変あり）／動き：Quaternius（CC0）。声は、公式の声の見本をもとに作った合成音声です。見本を使えない御霊は、性格の説明から起こした見立ての声です。公式の声優・配役ではありません。'
     ),
     el(
       'p',
@@ -3321,6 +3532,7 @@ function koma(t) {
   kasanariMiru();
   itaMiru();
   mai.update();
+  engiSusumu(dt);
   let aruiteru = false;
   for (const m of [...S.hito, ...S.kaeru]) {
     m.update(dt, ba.cam);
@@ -3371,6 +3583,7 @@ function koma(t) {
     _v.copy(m.ne.position).project(ba.cam);
     ba.uwa.yoseru(m, x, y, dt, !soto && m.miesou > 0.5, (-_v.y * 0.5 + 0.5) * ba.h);
   }
+  engiMizu();
   if (aruiteru) akariAwase();
   {
     let r = 0;
@@ -3588,6 +3801,8 @@ window.__yori = {
   UTA,
   utau,
   utaOwari,
+  engi,
+  engiHajime,
   narabe,
   heyaKae,
   isshoni,
