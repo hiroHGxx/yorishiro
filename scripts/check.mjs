@@ -4506,6 +4506,75 @@ async function dousa() {
         [...r, ...A].join('・')
       );
     },
+    // 於兎に、人の耳は無い（うさぎの耳だけ）。髪のすきまの肌も、髪の影の色になっている
+    async () => {
+      const {b, p, ayamari} = await hito('oto');
+      const r = await p.evaluate(() => {
+        const {m} = __h,
+          na = o => [].concat(o.material)[0].name;
+        let mimi = 0;
+        m.karada.traverse(o => o.isMesh && /face_with/i.test(o.name) && /^Oto warm porcelain/.test(na(o)) && mimi++);
+        const hada = m.mesh.find(o => /face_with/i.test(o.name) && /^Face/.test(na(o)));
+        return {
+          mimi,
+          usagi: Object.keys(m.H).filter(k => /^RabbitEar/.test(k)).length,
+          ...m.mimi,
+          zai: hada.material.customProgramCacheKey(),
+          kage: !!hada.geometry.attributes.aKage,
+        };
+      });
+      await b.close();
+      hai(r.mimi === 0 && r.usagi > 0 && r.moyou > 0 && r.futa > 0 && r.nuri > 0 && r.kage && r.zai === 'yori-kage' && !ayamari.length, '於兎: 人の耳は無く、うさぎの耳だけ', JSON.stringify(r) + ayamari.join('・')); // prettier-ignore
+    },
+    // 公式の3Dの作りが替わったとき、耳の直しは、くちびるなどに触らずに見送る
+    async () => {
+      const {mimiNashi} = await import(process.env.MIMI || '../src/mimi.js');
+      const men = (name, zai, X, y = 0) => {
+        // 横 X の所に、三角を一つずつ（x・y・奥行き）
+        const g = new THREE.BufferGeometry(),
+          P = X.flatMap(x => [x, y, 0, x + 0.01, y, 0, x, y + 0.01, 0.01]);
+        g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+        g.setIndex(X.flatMap((_, i) => [i * 3, i * 3 + 1, i * 3 + 2]));
+        const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({name: zai}));
+        o.name = name;
+        return o;
+      };
+      const kumu = kaeru => {
+        const mesh = [
+          men('face_with_1', 'Face', [-0.5, 0, 0.5], 0),
+          men('face_with_2', 'Oto warm porcelain', [-0.48, 0.48], 0),
+          men('Oto_UpperLip_Shiori', 'Lips', [-0.4, 0, 0.4], -0.1),
+          men('Oto_Neck_Shiori', 'Neck', [0], -0.5),
+        ];
+        mesh[3].geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, -0.5, 0, 0.1, -0.5, 0, 0, -0.9, 0, 0, -0.5, 0, 0.1, -0.5, 0, 0, -0.5, 0.1], 3));
+        mesh[3].geometry.setIndex([0, 1, 2, 3, 4, 5]);
+        const oya = new THREE.Group();
+        oya.add(...mesh);
+        kaeru?.(mesh, oya);
+        const m = {mesh},
+          kazu = () => [m.mesh.length, oya.children.length, ...oya.children.map(o => o.geometry.index?.count ?? -1)].join(),
+          mae = kazu(),
+          w = console.warn;
+        let r;
+        console.warn = () => {};
+        try {
+          r = mimiNashi(m);
+        } catch (e) {
+          r = '落ちた ' + e.message;
+        }
+        console.warn = w;
+        return {r, onaji: kazu() === mae, nokori: m.mesh.length};
+      };
+      const futsuu = kumu(),
+        K = {
+          口が耳と同じ材: kumu((M, o) => (M.push(men('face_with_3', 'Oto warm porcelain 2', [0], -0.1)), o.add(M.at(-1)))),
+          口だけが耳の名: kumu(M => ((M[1].material.name = 'x'), (M[0].material.name = 'Oto warm porcelain'))),
+          面の並びが無い: kumu(M => M[2].geometry.setIndex(null)),
+          片耳だけ: kumu(M => M[1].geometry.setIndex([3, 4, 5]).setAttribute('position', new THREE.Float32BufferAttribute([0.48, 0, 0, 0.49, 0, 0, 0.48, 0.01, 0], 3))),
+        };
+      const dame = Object.entries(K).filter(([, x]) => x.r !== null || !x.onaji);
+      hai(futsuu.r?.moyou === 2 && futsuu.nokori === 3 && !dame.length, '於兎: 公式の3Dの作りが替わったら、耳の直しは何も触らずに見送る', JSON.stringify([futsuu, ...dame])); // prettier-ignore
+    },
     // もとの3Dが口を開けている5人。ふだんは閉じ、「わっ」では開く
     ...['oto', 'xiaolan', 'hinanojo', 'janome', 'mami'].map(id => async () => {
       const {b, p, ayamari} = await hito(id);

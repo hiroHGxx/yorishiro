@@ -32,6 +32,7 @@
 
 import {DataUtils, Matrix3, Matrix4, PropertyBinding, Quaternion, Vector3} from 'three';
 import {zlibSync} from 'three/examples/jsm/libs/fflate.module.js';
+import {KAGE, KAGE_HIKARI} from './mimi.js';
 
 // ───────────────────────── 設定 ─────────────────────────
 
@@ -320,6 +321,12 @@ function readLook(mesh, m) {
     specular: m.specularIntensity ?? 1,
   };
   if (m.vertexColors && at.color) look.colors = floats(at.color, 3);
+  // 髪の影の色に塗る所（於兎の、頬の横）。画面の材と同じ割合で、地の色と光る色を替える
+  if (at.aKage && look.colors) {
+    look.kage = at.aKage.array;
+    look.colors = look.colors.slice();
+    for (let i = 0; i < look.colors.length; i++) look.colors[i] += (KAGE[i % 3] - look.colors[i]) * look.kage[(i / 3) | 0];
+  }
   if (look.map) look.uv = floats(at[look.map.channel ? 'uv' + look.map.channel : 'uv'], 2);
   if (!look.uv) look.map = null;
   return look;
@@ -1155,7 +1162,7 @@ function dress(look, rgb, asSeen) {
     let mean = 0;
     for (let i = 0; i < rgb.length; i += 3) {
       mean += luma(rgb, i) / n;
-      for (let c = 0; c < 3; c++) v[c] = rgb[i + c] + e[c];
+      for (let c = 0; c < 3; c++) v[c] = rgb[i + c] + e[c] + (look.kage ? (KAGE_HIKARI[c] - e[c]) * look.kage[i / 3] : 0);
       asShown(v);
       for (let c = 0; c < 3; c++) rgb[i + c] = v[c];
     }

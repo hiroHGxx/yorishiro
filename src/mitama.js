@@ -8,6 +8,7 @@ import {restPose} from './usdz.js';
 import {kumu} from './kumu.js';
 import {ato, mb} from './ashiato.js';
 import {TASU, shinpan, teNoMoto, shitaku, yubiShitaku} from './engi.js';
+import {mimiNashi} from './mimi.js';
 
 export const KURA = 'https://kura.vibe.co.jp/model3d/';
 export const SEI = 1.95; // 公式モデルの背丈（モデル単位）。この値で割って「丈」に合わせる
@@ -437,6 +438,7 @@ export class Mitama {
     this.hima = 6 + Math.random() * 6;
     this.arawa = {uKin: {value: 0}, uMichi: {value: 1.2}, uTake: {value: take}, uSoko: {value: 0}};
     for (const o of this.mesh) for (const m of [].concat(o.material)) arawaZai(m, this.arawa);
+    if (hito.id === 'oto') this.mimi = mimiNashi(this); // 部品の並び（omote）を引き終えたあとで
     this.arawaT = -1;
     this.arawaV = 0;
     this.miesou = 1;
