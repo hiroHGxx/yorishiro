@@ -35,6 +35,7 @@ export class Mai {
     this.nagasa = (u.hyoushi || 4) === 3 ? 12 : 8;
     this.yori = 1.02;
     for (const m of hito) {
+      m.modori = null; // 持ち上げたまま歌に入っても、終わって離したときに前の姿へ戻さない
       m.furimuku();
       m.kao.setMoto('S');
     }

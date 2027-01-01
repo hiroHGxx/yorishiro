@@ -181,7 +181,7 @@ function tehira(m, g, q, hiroi) {
     hira = u.multiplyScalar(Math.cos(kaku)).addScaledVector(w, Math.sin(kaku));
   const usui = uu * Math.cos(kaku) ** 2 + 2 * uw * Math.cos(kaku) * Math.sin(kaku) + ww * Math.sin(kaku) ** 2;
   if (new Vector3(0, 0, -1).applyQuaternion(q).dot(d.copy(hira).applyQuaternion(te.getWorldQuaternion(new Quaternion()))) < 0) hira.negate();
-  if (!hiroi || Math.sqrt(usui / ss) < 0.4) marumeru(moto.o, moto.T, P, saki, hira);
+  if (!m.maruZumi && (!hiroi || Math.sqrt(usui / ss) < 0.4)) marumeru(moto.o, moto.T, P, saki, hira);
   return hira;
 }
 function marumeru(o, T, P, saki, hira) {
@@ -217,6 +217,11 @@ function marumeru(o, T, P, saki, hira) {
   p.needsUpdate = true;
   if (h) h.needsUpdate = true;
 }
+// SHIGUSA と同じ体にする御霊（karada.js）は、指の関節を作る前に、左手だけを丸めておく（SHIGUSA のカルマは、右手に鉄球を持つ体としてここを通っている）
+export function hidariMaru(m) {
+  tehira(m, 'Left', new Quaternion(), false);
+  m.maruZumi = true;
+}
 export function kumiHodoki(m) {
   const sode = {},
     hira = {},
@@ -228,8 +233,8 @@ export function kumiHodoki(m) {
   kakinaosu(m, tachi, ['RightForeArm', 'LeftForeArm'], (u, q) => {
     if (u) return;
     for (const o of m.mesh) o.skeleton && o.skeleton.update();
-    hiroi = sodeHiroi(m);
-    for (const g of gawa) hira[g] = tehira(m, g, q, hiroi);
+    hiroi = m.sodeHiroi ?? sodeHiroi(m); // 袖を作り直した御霊（karada.js）は、作り直す前に見分けてある
+    for (const g of gawa) hira[g] = (m.teHira && m.teHira[g]) || tehira(m, g, q, hiroi);
     for (const g of gawa)
       sode[g] = new Vector3(0, -1, 0).applyQuaternion(q).applyQuaternion(m.H[g + 'ForeArm'].getWorldQuaternion(new Quaternion()).invert());
   });
@@ -237,7 +242,7 @@ export function kumiHodoki(m) {
     KUMI = hiroi ? UGOKI.sode : UGOKI.hada;
   for (const na in KUMI) {
     const clip = m.clips[na],
-      d = KUMI[na],
+      d = (m.hito.motsu ? KUMI : {...KUMI, Flow_Wave: UGOKI.sode.Flow_Wave})[na], // 素手のカルマの手ふりは、袖の控えで。録ったままの控えは、下ろすときに手首が一瞬で返る（物を持つ体では、立ち姿へ混ぜて隠れていた）
       haba = d.te ? 12 : 9;
     if (!clip || (m.hito.motsu && na === 'Flow_Idle')) continue;
     if (m.hito.omori && /Punch|Palm/.test(na)) continue; // 構えた左手が、抱えた鉄球をまたいでしまう

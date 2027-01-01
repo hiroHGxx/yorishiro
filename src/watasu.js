@@ -1,6 +1,6 @@
 // 渡す — iPhone に元から入っているAR（Quick Look）へ、御霊を持たせる。動いたままの USDZ を、この場で作る
 //   Android の Scene Viewer へは渡さない。公式の決まりで、頂点の色・表情の変形・二つ以上の動きを持つ GLB は受け付けない（御霊の3Dは全部持っている）
-import {AnimationClip, Euler, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack} from 'three';
+import {AnimationClip, AnimationMixer, Euler, LoopOnce, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack} from 'three';
 import {toUsdz} from './usdz.js';
 import {SEI} from './mitama.js';
 import {SUGATA, mukeru} from './kata.js';
@@ -11,7 +11,11 @@ export function arAru() {
   const a = document.createElement('a');
   return !!(a.relList && a.relList.supports && a.relList.supports('ar'));
 }
+const suwaru = m => m.shigusaId === 'suwaru' && !!m.clips.J_suwaru_b;
 const clipNa = m => {
+  // 座る・立つの途中なら、行き先の姿を渡す。途中の動きのままだと、くり返すたびに座り直し、やめかけた動きは逆向きに渡る
+  if (suwaru(m)) return 'J_suwaru_b';
+  if (m.shigusaId === 'tachiagaru') return 'J_tatsu';
   const c = m.act && m.act.getClip();
   return c && !m.byou ? c.name : m.clips.Flow_Idle ? 'Flow_Idle' : 'Idle';
 };
@@ -56,14 +60,60 @@ function yurasu(m, clip) {
   return new AnimationClip(clip.name, clip.duration, [...clip.tracks, ...tasu]);
 }
 
+// 体の支度をした御霊（karada.js）は、袖と裾を、毎コマの計算で動かしている。骨の数を組み直すだけでは、その分が抜けて、
+// 袖が腰まで伸び、座った膝が布を突き抜ける（2027-01-01）。体を借りて1コマずつ動かし、画面と同じ計算をさせてから写してもらう
+const hakari = (m, clip) => () => {
+  const ugokasu = [...m.sudachi].filter(([o]) => o !== m.karada),
+    isu = m.isu && m.isu.g,
+    hikae = [...ugokasu.map(([o]) => o), m.uki, ...(isu ? [isu] : [])].map(o => [o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]),
+    mx = new AnimationMixer(m.karada);
+  for (const [o, r] of ugokasu) {
+    o.position.fromArray(r.p);
+    o.quaternion.fromArray(r.q);
+    o.scale.fromArray(r.s);
+  }
+  m.uki.position.set(0, 0, 0);
+  m.uki.quaternion.identity();
+  m.uki.scale.set(1, 1, 1);
+  if (isu) isu.scale.setScalar(m.isu.dai); // 出しかけでも、出しきった大きさで渡す
+  const a = clip && mx.clipAction(clip);
+  if (a) {
+    a.setLoop(LoopOnce, 1);
+    a.clampWhenFinished = true;
+    a.play();
+  }
+  return {
+    koma(t) {
+      mx.setTime(t);
+      m.ne.updateMatrixWorld(true);
+    },
+    modosu() {
+      mx.stopAllAction();
+      mx.uncacheRoot(m.karada);
+      for (const [o, p, q, s] of hikae) {
+        o.position.copy(p);
+        o.quaternion.copy(q);
+        o.scale.copy(s);
+      }
+      m.ne.updateMatrixWorld(true);
+      return null;
+    },
+  };
+};
+
 export const watasu = {
   // 先に作っておく（iPhone は、押した瞬間にしか AR を開けないため）
   async junbi(m, {onProgress, signal} = {}) {
     m.kao.totonoeru(true); // 顔は、渡したときのまま動かない
+    const isu = m.isu && m.isu.g,
+      mieta = isu && isu.visible;
+    if (isu) isu.visible = suwaru(m); // 腰かけは、座った姿を渡すときだけ。形は、つぎの toUsdz が画面に手を返す前に写し取る
     const t0 = performance.now(),
-      f = await toUsdz({
+      clip = yurasu(m, kamaeru(m, m.clips[clipNa(m)] || null)),
+      y = toUsdz({
         root: m.karada,
-        clip: yurasu(m, kamaeru(m, m.clips[clipNa(m)] || null)),
+        clip,
+        hakaru: m.shitaku ? hakari(m, clip) : null,
         rest: m.sudachi,
         ground: 0, // 座ると、尾や長い髪が足もとより下へ出る。いちばん低い所を床にすると、体ごと浮く
         height: m.take,
@@ -73,6 +123,8 @@ export const watasu = {
         onProgress,
         signal,
       });
+    if (isu) isu.visible = mieta;
+    const f = await y;
     ato(`ARの支度 ${m.hito.id} ${clipNa(m)}${m.sugataTo ? '+' + m.sugata : ''} ${mb(f.size)} ${((performance.now() - t0) / 1000).toFixed(1)}秒`);
     return f;
   },

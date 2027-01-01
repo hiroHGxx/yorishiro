@@ -71,6 +71,8 @@ const PICTURE_MAX = 1536; // 画像テクスチャの 1 辺の上限
  * @param {Map|null} [o.rest]       restPose(root) の控え。別の動きを再生している最中にも書き出すなら渡す。省くと、動きに記録の
  *                                  無い骨は、向きだけを束ねたときの姿に戻し、位置と拡縮は今の値を使う（公式モデルでは、動きが
  *                                  切り替わる 0.3 秒ほどのあいだに書き出したときだけ、肩や腕が数 mm〜1cm ずれることがある）
+ * @param {Function|null} [o.hakaru]  体の側に、毎コマの計算で動く骨（袖・裾の補正など）があるとき渡す。呼ぶと {koma(t), modosu()} を返す関数。koma(t) は
+ *                                  体を時刻 t の姿にして行列まで計算し、modosu() は画面の姿に戻す。渡すと、骨の行列を組み直さず、計算ずみの物を写す
  * @param {number} [o.ground]       床の高さ（root の座標）。最初の姿勢でここより下へ出る所（座ったときの尾・長い髪・裾）は、床に寝かせる。
  *                                  省くと、最初の姿勢のいちばん低い所を床にする（尾が垂れていれば、体ごと浮く）
  * @param {boolean} [o.asSeen]      true（既定）なら、three.js の画面（ACESFilmic・露出 1）で見えている色が RealityKit でも
@@ -91,6 +93,7 @@ export async function toUsdz({
   fps = 30,
   onProgress,
   rest = null,
+  hakaru = null,
   ground,
   asSeen = true,
   keepNormals = true,
@@ -108,13 +111,19 @@ export async function toUsdz({
 
   try {
     // 画面側で動きが再生中でも崩れないよう、最初の一息（await の前）で状態を写し取る
+    const s = hakaru && hakaru();
+    if (s) s.koma(0); // 体の側で点まで動かす布（袖の床よけ）は、はじめのコマの形で写す
     const parts = collectParts(root, clip);
+    if (s) {
+      for (const p of parts) p.pos = p.pos.slice();
+      s.modosu();
+    }
     if (!parts.length) throw new Error('toUsdz: 見えているメッシュがありません');
 
-    const rig = buildRig(root, parts, clip, rest);
+    const rig = buildRig(root, parts, clip, rest, hakaru);
     await pace.turn(0.05, 'collect');
 
-    const motion = await sampleMotion(rig, clip, fps, pace); // 0.05 → 0.20
+    const motion = await sampleMotion(rig, clip, fps, pace, root, hakaru, parts); // 0.05 → 0.20
     const place = await placeModel(parts, rig, motion, {height, modelHeight, yaw, ground}, pace); // → 0.35
     if (place.sunk) layDown(parts, rig, motion, place);
     await plantFeet(parts, rig, motion, place, pace);
@@ -336,17 +345,19 @@ function readLook(mesh, m) {
 
 // rig.nodes  … 計算に使う節（先祖が必ず先に来る）
 // rig.joints … USD に書く骨。{ node, parent, inv }
-function buildRig(root, parts, clip, rest) {
+function buildRig(root, parts, clip, rest, hakaru) {
   const nodes = [],
     of = new Map();
 
+  const uchi = o => o === root || (!!o && uchi(o.parent));
   const nodeOf = o => {
     if (o === root || !o) return -1;
     if (of.has(o)) return of.get(o);
-    const parent = nodeOf(o.parent);
+    const parent = hakaru && (!o.matrixAutoUpdate || !uchi(o)) ? -1 : nodeOf(o.parent); // 行列をじかに書く骨と、root の外にいる骨は、親をたどらず root から見た行列で持つ
     const r = clip ? rest?.get(o) : null,
       i = nodes.length;
     nodes.push({
+      o,
       name: o.name,
       parent,
       used: false,
@@ -509,7 +520,7 @@ const _v = new Vector3(),
   _n = new Matrix4(); // 作業用。await をまたいで値を残さないこと（書き出しは同時に 2 つ走りうる）
 
 // 骨ごとの 移動・回転・拡縮 と、頂点を動かす行列を、刻んだコマの数だけ並べる
-async function sampleMotion(rig, clip, fps, pace) {
+async function sampleMotion(rig, clip, fps, pace, root, hakaru, parts) {
   const {nodes, joints} = rig,
     J = joints.length;
   const seconds = clip ? Math.max(clip.duration, 1e-3) : 0;
@@ -525,9 +536,17 @@ async function sampleMotion(rig, clip, fps, pace) {
     s: new Float32Array(F * J * 3),
     world: new Float32Array(F * J * 12),
   };
+  const jika = hakaru && new Float32Array(F * J * 9), // 親から見た、骨の 3×3
+    naname = new Uint8Array(J); // せん断のある骨
 
+  let s = null; // 体を借りている間。画面に手を返す前に、かならず戻す
   for (let f = 0; f < F; f++) {
-    pose(nodes, clip ? (seconds * f) / steps : null);
+    if (hakaru) {
+      s ??= hakaru();
+      s.koma(clip ? (seconds * f) / steps : 0);
+      _n.copy(root.matrixWorld).invert();
+      for (const nd of nodes) nd.m.multiplyMatrices(_n, nd.o.matrixWorld);
+    } else pose(nodes, clip ? (seconds * f) / steps : null);
 
     for (let j = 0; j < J; j++) {
       const jt = joints[j],
@@ -537,7 +556,7 @@ async function sampleMotion(rig, clip, fps, pace) {
         _v.set(0, 0, 0);
         _q.identity();
         _s.set(1, 1, 1);
-      } else if (jt.direct) {
+      } else if (jt.direct && !hakaru) {
         _v.fromArray(nd.p);
         _q.fromArray(nd.q).normalize();
         _s.fromArray(nd.s);
@@ -545,6 +564,14 @@ async function sampleMotion(rig, clip, fps, pace) {
         _m.copy(nd.m);
         if (jt.parent >= 0) _m.premultiply(_n.copy(nodes[joints[jt.parent].node].m).invert());
         _m.decompose(_v, _q, _s);
+        if (hakaru) {
+          const e = _m.elements;
+          for (let c = 0; c < 9; c++) jika[a * 9 + c] = e[((c / 3) | 0) * 4 + (c % 3)];
+          const naka = (i, k) =>
+            Math.abs(e[i] * e[k] + e[i + 1] * e[k + 1] + e[i + 2] * e[k + 2]) /
+            (Math.hypot(e[i], e[i + 1], e[i + 2]) * Math.hypot(e[k], e[k + 1], e[k + 2]) || 1);
+          if (Math.max(naka(0, 4), naka(0, 8), naka(4, 8)) > 0.02) naname[j] = 1;
+        }
       }
 
       // 隣のコマと逆符号の四元数は、補間が遠回りするので揃える
@@ -560,11 +587,135 @@ async function sampleMotion(rig, clip, fps, pace) {
       put34(out.world, a * 12, nd.m.elements);
     }
 
-    if (pace.due) await pace.turn(0.05 + (0.15 * f) / F);
+    if (pace.due) {
+      if (s) s = s.modosu();
+      await pace.turn(0.05 + (0.15 * f) / F);
+    }
   }
+  if (s) s.modosu();
+  if (hakaru && naname.includes(1)) nidan(rig, parts, out, jika, naname);
 
   await pace.turn(0.2, 'motion');
   return out;
+}
+
+// せん断のある骨を、二段に分ける。USD の骨は 移動・回転・拡縮 しか書けず、ななめにつぶれた形（柴の肩の補正）が抜ける。
+// 3×3 を 回転U・拡縮S・回転V にほどき、一段目に 移動と U・S、二段目に V を書けば、掛け合わせてもとの行列に戻る
+const NANAME = 0.003; // 残してよい、ななめのつぶれ（二つの軸の cos）。背丈20cmの袖で 0.1mm に満たない
+// 三つの拡縮がほぼ同じ所では、軸はどちらを向いてもよくなり、ぴったりの答えは一コマで80度も回る。コマの上では合っていても、間の補間で袖が跳ねる（柴の駆け足で 2.5mm）。
+// 前のコマの V0 から、ぴったりの V へ向けて、つぶれの残りが NANAME に収まるぶんだけ回す。A（＝L×V）も合わせて書き替える
+const _v0 = new Quaternion(),
+  _v1 = new Quaternion();
+function yurumeru(L, V0, V, A) {
+  const retsu = M => _m.set(M[0], M[3], M[6], 0, M[1], M[4], M[7], 0, M[2], M[5], M[8], 0, 0, 0, 0, 1);
+  _v0.setFromRotationMatrix(retsu(V0));
+  _v1.setFromRotationMatrix(retsu(V));
+  for (let t = 0; t < 1; t += 1 / 32) {
+    const e = _m.makeRotationFromQuaternion(_q.slerpQuaternions(_v0, _v1, t)).elements,
+      B = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) for (let i = 0; i < 3; i++) B[c * 3 + r] += L[i * 3 + r] * e[c * 4 + i];
+    const naka = (i, k) =>
+      Math.abs(B[i * 3] * B[k * 3] + B[i * 3 + 1] * B[k * 3 + 1] + B[i * 3 + 2] * B[k * 3 + 2]) /
+      (Math.hypot(B[i * 3], B[i * 3 + 1], B[i * 3 + 2]) * Math.hypot(B[k * 3], B[k * 3 + 1], B[k * 3 + 2]) || 1);
+    if (Math.max(naka(0, 1), naka(0, 2), naka(1, 2)) > NANAME) continue;
+    for (let c = 0; c < 9; c++) {
+      V[c] = e[((c / 3) | 0) * 4 + (c % 3)];
+      A[c] = B[c];
+    }
+    return;
+  }
+}
+function nidan(rig, parts, motion, jika, naname) {
+  const {joints, nodes} = rig,
+    J = joints.length,
+    F = motion.frames,
+    atama = [],
+    shippo = []; // もとの骨の、新しい番号（一段目・二段目）
+  let N = 0;
+  for (let j = 0; j < J; j++) {
+    atama.push(N++);
+    shippo.push(naname[j] ? N++ : N - 1);
+  }
+  const moto = {...motion};
+  for (const [k, n] of [
+    ['p', 3],
+    ['q', 4],
+    ['s', 3],
+    ['world', 12],
+  ]) {
+    motion[k] = new Float32Array(F * N * n);
+    for (let f = 0; f < F; f++)
+      for (let j = 0; j < J; j++) {
+        const x = moto[k].subarray((f * J + j) * n, (f * J + j + 1) * n);
+        motion[k].set(x, (f * N + atama[j]) * n);
+        if (naname[j]) motion[k].set(k === 'world' ? x : k === 'p' ? [0, 0, 0] : k === 's' ? [1, 1, 1] : [0, 0, 0, 1], (f * N + shippo[j]) * n);
+      }
+  }
+  for (let j = 0; j < J; j++) {
+    if (!naname[j]) continue;
+    const V = [1, 0, 0, 0, 1, 0, 0, 0, 1]; // 前のコマの答えから始める（コマの間で、軸が入れ替わらない）
+    for (let f = 0; f < F; f++) {
+      const L = jika.subarray((f * J + j) * 9, (f * J + j + 1) * 9),
+        A = [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        V0 = V.slice(),
+        naka = (i, k) => A[i * 3] * A[k * 3] + A[i * 3 + 1] * A[k * 3 + 1] + A[i * 3 + 2] * A[k * 3 + 2];
+      for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) for (let i = 0; i < 3; i++) A[c * 3 + r] += L[i * 3 + r] * V[c * 3 + i];
+      for (let kai = 0; kai < 12; kai++) {
+        let nokori = 0;
+        for (const [i, k] of [
+          [0, 1],
+          [0, 2],
+          [1, 2],
+        ]) {
+          const g = naka(i, k),
+            a = naka(i, i),
+            b = naka(k, k);
+          nokori = Math.max(nokori, Math.abs(g) / (Math.sqrt(a * b) || 1));
+          if (Math.abs(g) < 1e-9 * Math.sqrt(a * b)) continue;
+          const z = (b - a) / (2 * g),
+            t = (z < 0 ? -1 : 1) / (Math.abs(z) + Math.sqrt(1 + z * z)),
+            c = 1 / Math.sqrt(1 + t * t);
+          for (const X of [A, V])
+            for (let r = 0; r < 3; r++) {
+              const u = X[i * 3 + r],
+                w = X[k * 3 + r];
+              X[i * 3 + r] = c * (u - t * w);
+              X[k * 3 + r] = c * (w + t * u);
+            }
+        }
+        if (nokori < 1e-7) break;
+      }
+      if (f) yurumeru(L, V0, V, A);
+      const S = [0, 1, 2].map(c => Math.hypot(A[c * 3], A[c * 3 + 1], A[c * 3 + 2]) || 1e-9),
+        kaku = (k, M) => {
+          // 前のコマと逆符号の四元数は、補間が遠回りするので揃える
+          const a = (f * N + k) * 4,
+            o = motion.q;
+          _q.setFromRotationMatrix(M);
+          if (f && o[a - N * 4] * _q.x + o[a - N * 4 + 1] * _q.y + o[a - N * 4 + 2] * _q.z + o[a - N * 4 + 3] * _q.w < 0)
+            _q.set(-_q.x, -_q.y, -_q.z, -_q.w);
+          _q.toArray(o, a);
+        },
+        U = A.map((x, i) => x / S[(i / 3) | 0]);
+      motion.s.set(S, (f * N + atama[j]) * 3);
+      kaku(atama[j], _m.set(U[0], U[3], U[6], 0, U[1], U[4], U[7], 0, U[2], U[5], U[8], 0, 0, 0, 0, 1));
+      kaku(shippo[j], _m.set(V[0], V[1], V[2], 0, V[3], V[4], V[5], 0, V[6], V[7], V[8], 0, 0, 0, 0, 1)); // V の逆（行と列を入れ替えた物）
+    }
+  }
+  rig.joints = joints.flatMap((t, j) => {
+    const u = {...t, parent: t.parent < 0 ? -1 : shippo[t.parent]};
+    return naname[j]
+      ? [
+          {...u, inv: null},
+          {node: t.node, inv: t.inv, twin: -1, parent: atama[j]},
+        ]
+      : [u];
+  });
+  nameJoints(rig.joints, nodes);
+  for (const p of parts) {
+    if (p.skin) p.skin.map = p.skin.map.map(j => shippo[j]);
+    else p.rigid = shippo[p.rigid];
+  }
 }
 
 // ───────────── 置き方（背丈・足元・向き）─────────────

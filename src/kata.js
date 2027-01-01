@@ -227,21 +227,24 @@ export const HINERI = {
 
 // しぐさの帳面。once=一度で立ち姿に戻る／loop=つづける／hold=形を保つ
 // me: 動きのあいだ、こちらを見る強さ（0〜1）
+// ji: 自作の動き（ugoki/・SHIGUSA 製）がある御霊では、こちらの決めごとに替える。自作だけのしぐさは、clip も sugata も書かない
 export const SHIGUSA = [
-  {id: 'te', na: '手をふる', clip: ['Flow_Wave', 'Wave'], naraba: 'furu', once: 1, me: 1},
-  {id: 'rei', na: 'おじぎ', clip: ['Flow_Bow', 'Bow'], once: 1, me: 0.1},
-  {id: 'kyoshu', na: '手をあげる', sugata: 'kyoshu', hold: 1, me: 1},
+  {id: 'te', na: '手をふる', clip: ['Flow_Wave', 'Wave'], naraba: 'furu', once: 1, me: 1, ji: {clip: ['J_te'], me: 0.6}},
+  {id: 'rei', na: 'おじぎ', clip: ['Flow_Bow', 'Bow'], once: 1, me: 0.1, ji: {clip: ['J_rei']}},
+  {id: 'kyoshu', na: '手をあげる', sugata: 'kyoshu', hold: 1, me: 1, ji: {clip: ['J_ageru'], sugata: null, me: 0.6}},
   {id: 'banzai', na: 'ばんざい', sugata: 'banzai', hold: 1, me: 1},
   {id: 'hoho', na: 'ほおに手', sugata: 'hoho', hold: 1, me: 1},
   {id: 'koshi', na: '腰に手', sugata: 'koshi', hold: 1, me: 1},
   {id: 'hiroge', na: '手をひろげる', sugata: 'hiroge', hold: 1, me: 1},
-  {id: 'yubi', na: 'ゆびさす', sugata: 'yubi', hold: 1, me: 0.6},
-  {id: 'suwaru', na: '腰をおろす', clip: ['Sit_Hold_ClothingClearance_Draft', 'Sit_ClothingClearance_Draft', 'Sit_Hold'], loop: 1, me: 0.8},
+  {id: 'yubi', na: 'ゆびさす', sugata: 'yubi', hold: 1, me: 0.6, ji: {clip: ['J_yubi'], sugata: null, hold: 0, once: 1, me: 0.3}},
+  {id: 'suwaru', na: '腰をおろす', clip: ['Sit_Hold_ClothingClearance_Draft', 'Sit_ClothingClearance_Draft', 'Sit_Hold'], loop: 1, me: 0.8, ji: {clip: ['J_suwaru_a'], loop: 0, hold: 1, me: 0.5}},
   {id: 'haneru', na: 'ぴょんと跳ねる', waza: 'haneru', once: 1, me: 1},
   {id: 'mawaru', na: 'くるりと回る', waza: 'mawaru', once: 1, me: 0},
-  {id: 'unazuku', na: 'うなずく', waza: 'unazuku', once: 1, me: 1},
-  {id: 'ashibumi', na: '足ぶみ', clip: ['Flow_Walk', 'Walk'], loop: 1, me: 0.7},
-  {id: 'kakeashi', na: '駆け足', clip: ['Flow_Run'], loop: 1, me: 0.5},
+  {id: 'unazuku', na: 'うなずく', waza: 'unazuku', once: 1, me: 1, ji: {clip: ['J_unazuku'], me: 0.3}},
+  {id: 'hakushu', na: '拍手', once: 1, me: 0.5, ji: {clip: ['J_hakushu']}},
+  {id: 'yorokobu', na: '喜ぶ', once: 1, me: 0.4, ji: {clip: ['J_yorokobu'], kao: 'H'}},
+  {id: 'ashibumi', na: '足ぶみ', clip: ['Flow_Walk', 'Walk'], loop: 1, me: 0.7, ji: {clip: ['J_odayaka'], me: 0.4}},
+  {id: 'kakeashi', na: '駆け足', clip: ['Flow_Run'], loop: 1, me: 0.5, ji: {clip: ['J_hashiru'], me: 0.3}},
   {id: 'mai', na: '小さな舞', clip: ['Flow_Dance'], loop: 1, me: 0.7, mai: 1},
   {id: 'ashidori', na: 'ゆるい足どり', clip: ['Flow_Step'], loop: 1, me: 0.8, mai: 1},
   {id: 'in', na: '印を結ぶ', clip: ['Flow_Spell'], once: 1, me: 0.5},

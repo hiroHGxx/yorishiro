@@ -3,7 +3,7 @@ import {build} from 'esbuild';
 import puppeteer from 'puppeteer-core';
 import http from 'node:http';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {dirname, join} from 'node:path';
+import {basename, dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 export const NE = dirname(dirname(fileURLToPath(import.meta.url)));
 const HIKAE = process.env.KURA_HIKAE || join(NE, '.kura');
@@ -54,6 +54,7 @@ export async function dai(code, {w = 400, h = 400, d = 1} = {}) {
     logLevel: 'warning',
   });
   const s = http.createServer((q, o) => {
+    if (q.url.startsWith('/ugoki/')) return void o.end(readFileSync(join(NE, 'ugoki', basename(q.url)))); // 自作の動きと、借りる手
     const js = q.url === '/m.js';
     o.writeHead(200, {'content-type': js ? 'text/javascript' : 'text/html; charset=utf-8'});
     o.end(

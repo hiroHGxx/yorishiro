@@ -1,7 +1,7 @@
 // 検め — 焼いた index.html を手元の Chrome で開き、ひと通りさわって確かめる（約1分）
 //   node scripts/build.mjs && node scripts/check.mjs           全部
 //   node scripts/check.mjs shiraberu tooshi osoi kotowari naosu iphone nokosu sumi hiroi futari tsukue  えらんで（組を分けて並べると速い）
-// shiraberu: 書類だけの検査／tooshi: 開幕から動画まで／osoi: 遅い回線・途切れる回線／kotowari: 端末の問いかけを断られたとき／naosu: 置き直し・迷ったときの案内・カメラを切られたとき／iphone: iPhone らしい条件（震えない・端末のARがある・遅れる許し・黙って止まる映像・持ち替え・絵の土台が落ちる・調子の控え）／nokosu: 歌を一曲まるごと録る・3:4 の写真・アプリの中の窓・掛け合い・なでる／sumi: めったに重ならない順番と条件（続けて替える・支度の途中で裏へ回る・傾きが途切れる・構えたまま座ったままARへ渡る…）／sanban: 押していた指・歌の頼みの行き先・歩きと持ち替えと板の重なり／miekata: 背景の部屋で寄せる・板をひらく・並ぶとき、顔と体が画面に見えているか／dousa: 首・手・口の動きと、撮る釦／bamen: 二人の場面（ふっとぶ・反撃）／hiroi: 画面の大きさ4種／futari: ふたり・三人の吹き出しが隣の頭に掛からない／tsukue: 模擬の机で留まるか（画素で測る）
+// shiraberu: 書類だけの検査／tooshi: 開幕から動画まで／osoi: 遅い回線・途切れる回線／kotowari: 端末の問いかけを断られたとき／naosu: 置き直し・迷ったときの案内・カメラを切られたとき／iphone: iPhone らしい条件（震えない・端末のARがある・遅れる許し・黙って止まる映像・持ち替え・絵の土台が落ちる・調子の控え）／nokosu: 歌を一曲まるごと録る・3:4 の写真・アプリの中の窓・掛け合い・なでる／sumi: めったに重ならない順番と条件（続けて替える・支度の途中で裏へ回る・傾きが途切れる・構えたまま座ったままARへ渡る…）／sanban: 押していた指・歌の頼みの行き先・歩きと持ち替えと板の重なり／miekata: 背景の部屋で寄せる・板をひらく・並ぶとき、顔と体が画面に見えているか／dousa: 首・手・口の動きと、撮る釦／bamen: 二人の場面（ふっとぶ・反撃）／jisaku: 自作の動き（8人・座る腰かけ・歩く足・届かないとき）／hiroi: 画面の大きさ4種／futari: ふたり・三人の吹き出しが隣の頭に掛からない／tsukue: 模擬の机で留まるか（画素で測る）
 // kura: 公式の素材蔵に、御霊と背景がいまも在るか（網が要る。名を挙げたときだけ動く。公式が3Dを差し替えると住所が変わる）
 import {build} from 'esbuild';
 import puppeteer from 'puppeteer-core';
@@ -873,6 +873,15 @@ const usdJs = async () =>
       stdin: {
         contents: `import {AnimationMixer, Vector3} from 'three';
           import {USDLoader} from 'three/examples/jsm/loaders/USDLoader.js';
+          window.usdYomu = async b => {
+            const g = new USDLoader().parse(await b.arrayBuffer()), x = new AnimationMixer(g);
+            for (const k of g.animations) x.clipAction(k).play();
+            x.setTime(0);
+            g.updateMatrixWorld(true);
+            g.ugokasu = t => (x.setTime(t), g.updateMatrixWorld(true)); // t 秒の姿にする
+            g.nagasa = g.animations[0].duration;
+            return g;
+          };
           window.usdTakasa = async b => {
             const g = new USDLoader().parse(await b.arrayBuffer()), x = new AnimationMixer(g), v = new Vector3();
             let a = 1e9, z = -1e9;
@@ -4266,8 +4275,17 @@ async function dousa() {
     };
     window.__h = {m, V, okuru, kubi, te, ichi: b => new V().setFromMatrixPosition(b.matrixWorld)};
   };
-  const hito = async id => {
-    const r = await hiraku({hash: '#' + id});
+  // koushiki: 自作の動きを届かなくして、公式の動き（歌と舞・届かないとき）のほうを見る
+  const hito = async (id, koushiki) => {
+    const r = await hiraku({
+      hash: '#' + id,
+      mae: koushiki
+        ? () => {
+            const f = window.fetch;
+            window.fetch = (u, o) => (/ugoki\/\w+\.json/.test(u) ? Promise.reject(new Error('見ない')) : f(u, o));
+          }
+        : null,
+    });
     await r.p.evaluate(HAKARU);
     return r;
   };
@@ -4330,14 +4348,14 @@ async function dousa() {
     // 公式の動きが手を組んだままの3人。歩き・駆け足で腕が振れ（足と逆に出る）、めぐりの継ぎ目でも、途中でも飛ばない。
     // 「手をふる」は、腕がひとかたまりで滑らず、手首が前腕に遅れてしなる。物を持つ2人は、右手と立ち姿はそのまま
     ...['tobari', 'yama', 'karma'].map(id => async () => {
-      const {b, p, ayamari} = await hito(id);
+      const {b, p, ayamari} = await hito(id, true);
       const r = await p.evaluate(() => {
         const {m, V, okuru, ichi} = __h,
           D = 180 / Math.PI,
           muki = (a, b) => ichi(m.H[b]).sub(ichi(m.H[a])).normalize().applyQuaternion(m.ne.getWorldQuaternion(m.ne.quaternion.clone()).invert()),
           haba = L => Math.max(...L.map(v => v.angleTo(L[0]) * D)),
           gawa = m.hito.motsu ? ['Left'] : ['Left', 'Right'],
-          aida = () => ichi(m.H.LeftHand).distanceTo(ichi(m.H.RightHand)) / m.take,
+          aida = () => ichi(m.H.LeftHand).distanceTo(ichi(m.H.RightHand)) / ichi(m.H.LeftArm).distanceTo(ichi(m.H.RightArm)), // 肩の間を1とする（腕の長さは、公式の3Dの版で変わる）
           te = s =>
             (m.teMuki[s + 'Hand'] || m.H[s + 'HandMiddle1'].position)
               .clone()
@@ -4417,7 +4435,7 @@ async function dousa() {
         return o;
       });
       const [a, k] = [r.furi.ashibumi, r.furi.kakeashi];
-      hai(r.motsu ? r.tachi < 0.25 : r.tachi > 0.3, `立ち姿の両手（${id}）`, `${r.motsu ? '物を持つ' : 'ほどく'} 手の間 ${r.tachi.toFixed(2)}`);
+      hai(!r.motsu && r.tachi > 1.5, `立ち姿の両手は、ほどけている（${id}）`, `肩の間の ${r.tachi.toFixed(2)}倍`); // 組んだままだと 0.6・0.7・1.4倍
       hai(a.slice(0, -1).every(v => v > 15) && k.slice(0, -1).every(v => v > 30) && a.at(-1) < 0 && k.at(-1) < 0, `歩き・駆け足で、腕が足と逆に振れる（${id}）`, `${a.map(v => v.toFixed(0))}／${k.map(v => v.toFixed(0))}`); // prettier-ignore
       hai(r.tobu < 25 && r.tsugi < 1, `腕が、途中でも継ぎ目でも飛ばない（${id}）`, `一コマ ${r.tobu.toFixed(1)}度・継ぎ目 ${r.tsugi.toFixed(2)}度`);
       hai(r.oru.ashibumi > 20, `下ろした手は、前腕と一直線にならず、手首から垂れる（${id}）`, `歩き ${r.oru.ashibumi.toFixed(0)}度・駆け足 ${r.oru.kakeashi.toFixed(0)}度`); // prettier-ignore
@@ -4434,49 +4452,59 @@ async function dousa() {
     // 腕の書きなおしは、呼ぶ大きさで変わらない（袖の広さの見分けが、丈に引きずられていた）
     async () => {
       const {p, owari: tojiru} = await dai(
-        `import {Mitama, yomu} from './mitama.js'; import MEIBO from './data/meibo.json'; import * as T from 'three';
+        `import {Mitama, yomu} from './mitama.js'; import MEIBO from './data/meibo.json'; import KARADA from './data/karada.json'; import * as T from 'three';
         window.miru = async id => {
-          const h = MEIBO.find(e => e.id === id), o = [];
+          const h = {...MEIBO.find(e => e.id === id), ...KARADA[id], motsu: undefined, omori: undefined}, o = [];
           for (const take of [0.1, 0.2, 1.9]) {
-            const m = new Mitama(h, h.m, await yomu(h.m.f), {take});
+            const m = new Mitama(h, h.m, await yomu(h.m.f, {id}), {take});
             o.push(Object.values(m.clips).flatMap(c => c.tracks.filter(t => /(Arm|Hand)\\.quaternion$/.test(t.name)).flatMap(t => [...t.values])));
           }
           return Math.max(...o.map(l => l.length === o[0].length ? l.reduce((a, v, i) => Math.max(a, Math.abs(v - o[0][i])), 0) : 9));
         };
-        // もとの3Dの形と比べて、指先が、歩くあいだに体を向く側（掌の側）へどれだけ動いたか。手の長さに対する割合
+        // 力を抜いた手の、指先が掌の側へどれだけ寄っているか（手の中ほどの点から見て、手の長さに対する割合）。指の関節で動く手に作り直した体で測る
         window.yubi = async id => {
-          const h = MEIBO.find(e => e.id === id), [a, b] = [await yomu(h.m.f), await yomu(h.m.f)], A = [], o = [];
-          a.scene.traverse(x => x.isSkinnedMesh && A.push(x.geometry.attributes.position));
-          const m = new Mitama(h, h.m, b, {take: 0.2}), B = [];
-          b.scene.traverse(x => x.isSkinnedMesh && B.push(x));
-          m.shigusa('ashibumi');
-          for (let i = 0; i < 60; i++) m.update(1 / 60, new T.PerspectiveCamera());
+          const h = {...MEIBO.find(e => e.id === id), ...KARADA[id], motsu: undefined, omori: undefined}, m = new Mitama(h, h.m, await yomu(h.m.f, {id}), {take: 0.2}), o = [];
           m.ne.updateMatrixWorld(true);
           for (const s of ['Left', 'Right']) {
-            const te = m.H[s + 'Hand'], k = (m.teMuki[s + 'Hand']).clone().normalize(), q = te.getWorldQuaternion(new T.Quaternion()), P = [];
-            B.forEach((x, n) => {
-              const t = x.skeleton.bones.indexOf(te);
-              if (t < 0 || !/skin/i.test([].concat(x.material)[0].name)) return;
-              const M = new T.Matrix4().multiplyMatrices(x.skeleton.boneInverses[t], x.bindMatrix), {position: p, skinIndex: si, skinWeight: sw} = x.geometry.attributes;
-              for (let i = 0; i < p.count; i++) {
+            const te = m.H[s + 'Hand'], gyaku = te.matrixWorld.clone().invert(), ko = new Set(), P = [], v = new T.Vector3(),
+              yubi = n => [0, 1].map(i => te.getObjectByName('jimae_' + te.name + n + i).getWorldPosition(new T.Vector3()).applyMatrix4(gyaku)),
+              tsukuri = () => { // 掌の側は、指先の向き × 親指の側の向き（右手はその逆）
+                const [h, k] = [yubi('hito'), yubi('ko')], f = h[1].clone().sub(h[0]).add(k[1].clone().sub(k[0])).normalize(), t = h[0].clone().sub(k[0]);
+                return f.clone().cross(t.addScaledVector(f, -t.dot(f)).normalize()).multiplyScalar(s === 'Right' ? -1 : 1);
+              },
+              hira = m.teHira ? m.teHira[s] : tsukuri();
+            te.traverse(b => /Thumb|oya/.test(b.name) || ko.add(b));
+            m.ne.traverseVisible(x => {
+              if (!x.isMesh) return;
+              const g = x.geometry.attributes, n = g.position.count;
+              if (!x.isSkinnedMesh) { if (ko.has(x)) for (let i = 0; i < n; i++) P.push(v.fromBufferAttribute(g.position, i).applyMatrix4(x.matrixWorld).applyMatrix4(gyaku).clone()); return; }
+              if (!/skin|porcelain/i.test([].concat(x.material)[0].name)) return;
+              x.skeleton.update();
+              const U = x.skeleton.bones.map(b => ko.has(b));
+              for (let i = 0; i < n; i++) {
                 let w = 0;
-                for (let j = 0; j < 4; j++) if (si.getComponent(i, j) === t) w += sw.getComponent(i, j);
-                if (w > 0.9) P.push([0, 1].map(j => new T.Vector3().fromBufferAttribute(j ? p : A[n], i).applyMatrix4(M)));
+                for (let j = 0; j < 4; j++) if (U[g.skinIndex.getComponent(i, j)]) w += g.skinWeight.getComponent(i, j);
+                if (w > 0.9) P.push(x.localToWorld(x.getVertexPosition(i, v)).applyMatrix4(gyaku).clone());
               }
             });
-            P.sort((x, y) => y[0].dot(k) - x[0].dot(k));
-            const L = P[0][0].dot(k) - P[P.length - 1][0].dot(k), d = new T.Vector3();
-            P.slice(0, 8).forEach(([x, y]) => d.add(y.clone().sub(x).divideScalar(8 * L)));
-            o.push(d.applyQuaternion(q).x * (s === 'Left' ? -1 : 1));
+            const k = (m.teMuki[s + 'Hand'] || m.H[s + 'HandMiddle1'].position).clone().normalize();
+            P.sort((x, y) => x.dot(k) - y.dot(k));
+            // 付け根と指先を結んだ線から、手の中ほどが甲の側へどれだけ外れているか（弓なりの深さ）
+            const L = P.at(-1).dot(k) - P[0].dot(k), wa = (a, b) => { const A = P.filter(p => { const u = (p.dot(k) - P[0].dot(k)) / L; return u >= a && u <= b; }); return A.reduce((c, p) => c.add(p), new T.Vector3()).divideScalar(A.length); },
+              [ne, naka, saki] = [wa(0, 0.12), wa(0.42, 0.58), wa(0.92, 1)], j = saki.sub(ne).normalize(), h = hira.clone().addScaledVector(j, -hira.dot(j)).normalize();
+            o.push(-naka.sub(ne).dot(h) / L);
           }
           return o;
         };
         window.yoi = true;`,
         {w: 200, h: 200}
       );
-      const y = await p.evaluate(async () => [...(await yubi('tobari')), (await yubi('karma'))[0]]),
-        nigiri = await p.evaluate(() => yubi('yama'));
-      hai(y.every(v => v > 0.08) && nigiri.every(v => v === 0), '伸びた手は、指が掌の側へ丸まる。握った手は変えない', `トバリ・カルマ ${y.map(v => (v * 100).toFixed(0) + '%').join('・')}／ヤーマ ${nigiri.map(v => (v * 100).toFixed(0) + '%').join('・')}`); // prettier-ignore
+      const y = await p.evaluate(async () => (await Promise.all(['tobari', 'yama', 'karma'].map(yubi))).flat());
+      hai(
+        y.every(v => v > 0.02),
+        '力を抜いた手は、指が掌の側へ丸まる',
+        `トバリ・ヤーマ・カルマ（左右） ${y.map(v => (v * 100).toFixed(0) + '%').join('・')}`
+      );
       const r = [];
       for (const id of ['tobari', 'yama', 'karma']) r.push(await p.evaluate(id => miru(id), id));
       await tojiru();
@@ -4546,7 +4574,10 @@ async function dousa() {
           men('Oto_UpperLip_Shiori', 'Lips', [-0.4, 0, 0.4], -0.1),
           men('Oto_Neck_Shiori', 'Neck', [0], -0.5),
         ];
-        mesh[3].geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, -0.5, 0, 0.1, -0.5, 0, 0, -0.9, 0, 0, -0.5, 0, 0.1, -0.5, 0, 0, -0.5, 0.1], 3));
+        mesh[3].geometry.setAttribute(
+          'position',
+          new THREE.Float32BufferAttribute([0, -0.5, 0, 0.1, -0.5, 0, 0, -0.9, 0, 0, -0.5, 0, 0.1, -0.5, 0, 0, -0.5, 0.1], 3)
+        );
         mesh[3].geometry.setIndex([0, 1, 2, 3, 4, 5]);
         const oya = new THREE.Group();
         oya.add(...mesh);
@@ -4570,7 +4601,9 @@ async function dousa() {
           口が耳と同じ材: kumu((M, o) => (M.push(men('face_with_3', 'Oto warm porcelain 2', [0], -0.1)), o.add(M.at(-1)))),
           口だけが耳の名: kumu(M => ((M[1].material.name = 'x'), (M[0].material.name = 'Oto warm porcelain'))),
           面の並びが無い: kumu(M => M[2].geometry.setIndex(null)),
-          片耳だけ: kumu(M => M[1].geometry.setIndex([3, 4, 5]).setAttribute('position', new THREE.Float32BufferAttribute([0.48, 0, 0, 0.49, 0, 0, 0.48, 0.01, 0], 3))),
+          片耳だけ: kumu(M =>
+            M[1].geometry.setIndex([3, 4, 5]).setAttribute('position', new THREE.Float32BufferAttribute([0.48, 0, 0, 0.49, 0, 0, 0.48, 0.01, 0], 3))
+          ),
         };
       const dame = Object.entries(K).filter(([, x]) => x.r !== null || !x.onaji);
       hai(futsuu.r?.moyou === 2 && futsuu.nokori === 3 && !dame.length, '於兎: 公式の3Dの作りが替わったら、耳の直しは何も触らずに見送る', JSON.stringify([futsuu, ...dame])); // prettier-ignore
@@ -4682,7 +4715,7 @@ async function dousa() {
       });
       await owari(b, ugoita < 0.5 && r.join() === 'false,true', '録っているあいだに消えた釦の所を押しても歩かない。どんな一押しでも止まり、板も閉じる', `${ugoita.toFixed(1)}cm ${r.join()}`, ayamari); // prettier-ignore
     },
-    // 鉄球を持つカルマの「ほおに手」は、歌の締めでも左手だけ（両手だと、球が顔を隠す）
+    // 素手のカルマの「ほおに手」は、歌の締めでも両手（鉄球を持っていたころは左手だけだった）
     async () => {
       const {b, p, ayamari} = await hito('karma');
       const r = await p.evaluate(() => {
@@ -4697,7 +4730,7 @@ async function dousa() {
         }
         return o;
       });
-      await owari(b, r.every(([mi, hi]) => mi < 0 && hi > 0), '鉄球の手は上げず、左手だけをほおに添える（しぐさ・歌の締め）', r.map(v => v.map(x => (x * 100).toFixed(0)).join('/')).join('・') + '（肩からの高さ・丈の%）', ayamari); // prettier-ignore
+      await owari(b, r.every(([mi, hi]) => mi > 0 && hi > 0), '素手のカルマは、両手をほおに添える（しぐさ・歌の締め）', r.map(v => v.map(x => (x * 100).toFixed(0)).join('/')).join('・') + '（肩からの高さ・丈の%）', ayamari); // prettier-ignore
     },
     // 歌のない動画は、60秒で切り上げる
     async () => {
@@ -4721,6 +4754,746 @@ async function dousa() {
     },
   ];
   await narabete(sagyou, 'dousa');
+}
+
+// ── 自作の動き（2027-01-01 SHIGUSA から渡した13本・8人） ──
+// 荷物が名簿と合う／動いて、ひとりでに立ち姿へ戻る／腰かけが出て、しまわれる／歩く足がすべらない／届かなくても、公式の動きで遊べる
+async function jisaku() {
+  const KARADA = JSON.parse(readFileSync(join(NE, 'src/data/karada.json'))),
+    IDS = Object.keys(KARADA),
+    NI = Object.fromEntries(IDS.map(id => [id, JSON.parse(readFileSync(join(NE, `ugoki/${id}.json`)))]));
+  hai(
+    IDS.length === 8 && IDS.every(id => NI[id].f === KARADA[id].m.f && NI[id].isu && NI[id].ugoki.length === 13),
+    '自作の動き: 8人ぶんの荷物が、名簿の3Dと合っている'
+  );
+  const te = readFileSync(join(NE, 'ugoki/te.glb'));
+  hai(
+    te.length < 300e3 && /CC BY 4\.0/.test(te.subarray(20, 20 + te.readUInt32LE(12)).toString()),
+    '借りる手は小さく、条件の書き付けが入っている',
+    `${(te.length / 1024).toFixed(0)}KB`
+  );
+  const hitori = id => async () => {
+    const {b, p, ayamari} = await hiraku({hash: '#' + id, w: 320, h: 568, d: 1});
+    await heyaHe(p);
+    await p.waitForFunction(() => __yori.S.hito[0].hayasa, {timeout: 20000});
+    const r = await p.evaluate(async () => {
+      const m = __yori.S.hito[0],
+        K = m.H.Hips.position.constructor,
+        y = n => m.H[n].getWorldPosition(new K()).y / m.take,
+        koma = () => new Promise(k => requestAnimationFrame(k)),
+        made = async (f, byou) => {
+          for (const t = performance.now(); performance.now() - t < byou * 1000;) {
+            if (f()) return true;
+            await koma();
+          }
+          return false;
+        },
+        na = () => m.act.getClip().name,
+        dame = [],
+        iu = (ok, n) => ok || dame.push(n);
+      m.himaShigusa = null;
+      iu(na() === 'J_tatsu', '立ち姿が ' + na());
+      for (const [s, c] of Object.entries({
+        te: 'J_te',
+        rei: 'J_rei',
+        yubi: 'J_yubi',
+        unazuku: 'J_unazuku',
+        hakushu: 'J_hakushu',
+        yorokobu: 'J_yorokobu',
+      })) {
+        m.shigusa(s);
+        m.act.timeScale = 2.5; // 待ち時間だけ縮める
+        let te = 0;
+        iu(na() === c, s + ' が ' + na());
+        const o = await made(() => ((te = Math.max(te, y('RightHand'), y('LeftHand'))), !m.shigusaId), 6);
+        iu(o && na() === 'J_tatsu', s + ' のあと、立ち姿へ戻らない');
+        if (s === 'te') iu(te > y('RightArm') * 0.95, '手をふる手が低い ' + te.toFixed(2));
+      }
+      m.shigusa('kyoshu');
+      iu(await made(() => y('RightHand') > y('RightArm') || y('LeftHand') > y('LeftArm'), 4), '手が上がらない');
+      // 座る → 座っている → 立ち上がる
+      const koshi = y('Hips');
+      m.shigusa('suwaru');
+      iu(await made(() => na() === 'J_suwaru_b', 6), '座った姿にならない');
+      iu(y('Hips') < koshi - 0.05, '腰が下りていない');
+      iu(m.isu.g.visible && m.isu.g.scale.y > m.take * 0.99, '腰かけが出ない');
+      m.yameru();
+      iu(na() === 'J_suwaru_c', '立ち上がらない');
+      iu(await made(() => na() === 'J_tatsu' && !m.isu.g.visible, 7), '立ったあと、腰かけが残る');
+      // 歩く・走る。着いている足（低いほう）が、床の上をどれだけ流れるか
+      for (const [x, hashiru] of [
+        [0.35, false],
+        [-0.35, true],
+      ]) {
+        m.aruku(x * m.take * 4, 0, {hashiru});
+        await made(() => m.act.getClip().name === (hashiru ? 'J_hashiru' : 'J_genki') && m.act.time > 0.4, 3);
+        let mae = null,
+          suberi = [],
+          t = performance.now();
+        const ashi = n => m.H[n + 'ToeBase'] || m.H[n + 'Foot'];
+        await made(() => {
+          const A = ['Left', 'Right'].map(n => ashi(n).getWorldPosition(new K())),
+            d = A[0].y < A[1].y ? 0 : 1,
+            T = performance.now();
+          if (mae && mae.d === d && Math.abs(A[0].y - A[1].y) > 0.01 * m.take && T > t)
+            suberi.push((Math.hypot(A[d].x - mae.p.x, A[d].z - mae.p.z) / m.take / (T - t)) * 1000);
+          mae = {d, p: A[d]};
+          t = T;
+          return !m.saki;
+        }, 1.2);
+        suberi.sort((a, b) => a - b);
+        const s = suberi[suberi.length >> 1];
+        iu(
+          suberi.length > 8 && s < (hashiru ? 0.6 : 0.25),
+          `${hashiru ? '走る' : '歩く'}足がすべる ${s && s.toFixed(2)}丈/秒（${suberi.length}コマ）`
+        );
+        m.tatsu();
+      }
+      return dame;
+    });
+    await owari(b, !r.length, `${id}: しぐさ6つ・手をあげる・座って立つ・歩く・走る`, r.join('／'), ayamari);
+  };
+  const todokanai = async () => {
+    const {b, p, ayamari} = await hiraku({
+      hash: '#sakuya',
+      w: 320,
+      h: 568,
+      d: 1,
+      mae: () => {
+        const f = window.fetch;
+        window.fetch = (u, o) => (/ugoki\/\w+\.json/.test(u) ? Promise.reject(new TypeError('Failed to fetch')) : f(u, o));
+      },
+    });
+    await heyaHe(p);
+    const r = await p.evaluate(async () => {
+      const m = __yori.S.hito[0];
+      m.shigusa('te');
+      const a = m.act.getClip().name;
+      m.shigusa('suwaru');
+      return {a, b: m.act.getClip().name, h: m.dekiru('hakushu'), y: m.dekiru('yorokobu'), n: !!m.hayasa};
+    });
+    await owari(
+      b,
+      !/^J_/.test(r.a + r.b) && !r.h && !r.y && !r.n,
+      '動きの荷物が届かなくても、公式の動きで遊べて、拍手と喜ぶは札に出ない',
+      JSON.stringify(r),
+      ayamari
+    );
+  };
+  // 座りかけでやめる・笑顔をしまう・あとから届いた札（2027-01-01 Astra の所見）
+  const tochuu = async () => {
+    const {b, p, ayamari} = await hiraku({
+      hash: '#oto',
+      w: 390,
+      h: 844,
+      d: 1,
+      mae: () => {
+        const f = window.fetch;
+        window.__akeru = null;
+        window.fetch = (u, o) => (/ugoki\/\w+\.json/.test(u) ? new Promise(k => (window.__akeru = k)).then(() => f(u, o)) : f(u, o));
+      },
+    });
+    await heyaHe(p);
+    await p.tap('#bShigusa');
+    await machi(p, 400);
+    const r = await p.evaluate(async () => {
+      const m = __yori.S.hito[0],
+        K = m.H.Hips.position.constructor,
+        ma = t => new Promise(r => setTimeout(r, t)),
+        koshi = () => m.H.Hips.getWorldPosition(new K()).y / m.take,
+        fuda = () => [...document.querySelectorAll('#nakaS .te')].some(x => x.textContent === '拍手'),
+        dame = [];
+      m.himaShigusa = null;
+      if (fuda()) dame.push('届く前から、拍手の札がある');
+      __akeru();
+      for (let i = 0; i < 60 && !fuda(); i++) await ma(50);
+      if (!fuda()) dame.push('ひらいたままの板に、拍手の札が出ない');
+      await ma(900);
+      const tatsu = koshi();
+      m.shigusa('suwaru');
+      await ma(500);
+      const ima = koshi();
+      m.yameru();
+      let soko = 9;
+      for (const t = performance.now(); performance.now() - t < 2500; await ma(16)) soko = Math.min(soko, koshi());
+      if (soko < ima - 0.02) dame.push(`やめたあと、腰がさらに沈む ${ima.toFixed(3)}→${soko.toFixed(3)}（立つと ${tatsu.toFixed(3)}）`);
+      if (m.act.getClip().name !== 'J_tatsu' || m.isu.g.visible) dame.push('やめたあと、立ち姿に戻らない');
+      const moto = m.kao.moto;
+      m.shigusa('yorokobu');
+      await ma(500);
+      if (m.kao.shirushi !== 'H') dame.push('喜ぶが、笑顔にならない');
+      m.yameru();
+      if (m.kao.shirushi !== moto) dame.push('やめても、笑顔が残る');
+      return dame;
+    });
+    await owari(b, !r.length, '座りかけでやめると来た道を戻る・喜ぶをやめると顔も戻る・あとから届いた札が、ひらいた板に出る', r.join('／'), ayamari);
+  };
+  // 借りる手だけが届かないときも、御霊は来る（公式の体と動きで。2027-01-01 Astra の所見。前は「3Dが見当たりません」と出て、誰も来なかった）
+  const teNashi = async () => {
+    const {b, p, ayamari} = await hiraku({
+      hash: '#sakuya',
+      mae: () => {
+        const f = window.fetch;
+        window.fetch = (u, o) => (/ugoki\/te\.glb/.test(u) ? Promise.resolve(new Response('', {status: 404})) : f(u, o));
+      },
+      matsu: false,
+    });
+    const kita = await p
+      .waitForFunction(() => window.__yori && __yori.S.hito[0] && __yori.S.hito[0].arawaT < 0, {timeout: 20000})
+      .then(
+        () => true,
+        () => false
+      );
+    const r =
+      kita &&
+      (await p.evaluate(async () => {
+        const m = __yori.S.hito[0];
+        await new Promise(r => setTimeout(r, 1500));
+        const te = m.shigusa('te');
+        return {id: m.hito.id, te, na: m.act.getClip().name, h: m.dekiru('hakushu'), fumi: /見当たりません/.test(document.body.innerText)};
+      }));
+    await owari(
+      b,
+      kita && r.id === 'sakuya' && r.te && !/^J_/.test(r.na) && !r.h && !r.fumi,
+      '借りる手が届かなくても、御霊は公式の体で来て、しぐさができる',
+      JSON.stringify(r),
+      ayamari
+    );
+  };
+  // 板の印・持ち上げ中の頼み・歩きの途中で届く・座り直し・場面に腰かけを持ち込まない（同じ日の所見）
+  const komakai = async () => {
+    const {b, p, ayamari} = await hiraku({
+      hash: '#oto',
+      mae: () => {
+        const f = window.fetch;
+        window.__akeru = null;
+        window.fetch = (u, o) =>
+          /ugoki\/\w+\.json/.test(u) && !window.__aita
+            ? new Promise(k => (window.__akeru = () => k((window.__aita = true)))).then(() => f(u, o))
+            : f(u, o);
+      },
+    });
+    await heyaHe(p);
+    const r = await p.evaluate(async () => {
+      const m = __yori.S.hito[0],
+        K = m.H.Hips.position.constructor,
+        ma = t => new Promise(r => setTimeout(r, t)),
+        koshi = () => m.H.Hips.getWorldPosition(new K()).y / m.take,
+        na = () => m.act.getClip().name,
+        dame = [];
+      m.himaShigusa = null;
+      // 歩いている途中で届く
+      const hayasa = async () => {
+        const a = m.ne.position.clone(),
+          t = performance.now();
+        await ma(250);
+        return m.ne.position.distanceTo(a) / m.take / ((performance.now() - t) / 1000);
+      };
+      m.muki = Math.PI / 2;
+      m.aruku(m.ne.position.x + m.take * 1.4, m.ne.position.z, {hashiru: false});
+      await ma(500);
+      const [v0, c0] = [await hayasa(), na()];
+      __akeru();
+      for (let i = 0; i < 60 && !m.hayasa; i++) await ma(16);
+      const aruku = !!m.saki,
+        [v1, c1] = [await hayasa(), na()];
+      if (!aruku) dame.push('測る前に、歩き終えた');
+      else if (c0 !== c1 || Math.abs(v1 / v0 - 1) > 0.3) dame.push(`歩く途中で届くと、速さが変わる ${v0.toFixed(2)}→${v1.toFixed(2)} ${c0}→${c1}`);
+      m.tatsu();
+      await ma(300);
+      // 立ち上がりかけで、また座る
+      m.shigusa('suwaru');
+      for (let i = 0; i < 400 && na() !== 'J_suwaru_b'; i++) await ma(16);
+      await ma(300);
+      const suwari = koshi();
+      m.yameru();
+      await ma(450);
+      const ima = koshi();
+      m.shigusa('suwaru');
+      let ue = 0;
+      for (const t = performance.now(); performance.now() - t < 1200; await ma(16)) ue = Math.max(ue, koshi());
+      if (ue > ima + 0.03) dame.push(`また座るとき、いちど立ち姿へ跳ねる ${ima.toFixed(3)}→${ue.toFixed(3)}`);
+      for (let i = 0; i < 300 && na() !== 'J_suwaru_b'; i++) await ma(16);
+      await ma(200);
+      if (na() !== 'J_suwaru_b' || Math.abs(koshi() - suwari) > 0.02)
+        dame.push(`座り直しきらない ${na()} ${koshi().toFixed(3)}（${suwari.toFixed(3)}）`);
+      // 持ち上げているあいだに頼む
+      m.erandaTe = 'suwaru';
+      m.tsumamu(true);
+      await ma(200);
+      m.erandaTe = null;
+      m.shigusa('hakushu');
+      await ma(200);
+      m.tsumamu(false);
+      await ma(100);
+      if (m.shigusaId !== 'hakushu') dame.push('持ち上げ中に頼んだ拍手が、離すと消える ' + m.shigusaId);
+      m.tatsu();
+      await ma(400);
+      // 板の印
+      document.getElementById('bShigusa').click();
+      await ma(300);
+      const te = n => [...document.querySelectorAll('#nakaS .te')].find(x => x.textContent === n),
+        dan = n => [...document.querySelectorAll('#danS button')].find(x => x.textContent.trim() === n);
+      te('拍手').click();
+      await ma(200);
+      dan('顔').click();
+      await ma(100);
+      dan('しぐさ').click();
+      await ma(100);
+      if (te('拍手').getAttribute('aria-pressed') === 'true') dame.push('拍手の印が、付いたまま残る');
+      te('ばんざい').click();
+      await ma(200);
+      dan('顔').click();
+      await ma(100);
+      dan('しぐさ').click();
+      await ma(100);
+      if (te('ばんざい').getAttribute('aria-pressed') !== 'true') dame.push('ばんざいの印が、付かない');
+      // 座ったまま、二人の場面へ
+      m.shigusa('suwaru');
+      for (let i = 0; i < 400 && na() !== 'J_suwaru_b'; i++) await ma(16);
+      if (!m.isu.g.visible) dame.push('座っても、腰かけが出ない');
+      await Promise.race([__yori.engiHajime('futtobu'), ma(15000)]);
+      if (!__yori.engi.ima) dame.push('場面が始まらない');
+      else if (m.isu.g.visible) dame.push('場面の始まりに、腰かけが残る');
+      return dame;
+    });
+    await owari(
+      b,
+      !r.length,
+      '歩く途中で届いても速さが変わらない・座り直し・持ち上げ中の頼み・板の印・場面に腰かけを持ち込まない',
+      r.join('／'),
+      ayamari
+    );
+  };
+  // 端末のARへ渡した形が、画面の形と合う（2027-01-01 Astra の所見。袖が腰まで伸び、座った膝がすそを突き抜け、腰かけが消えていた）
+  // 画面の点（はじめのコマ）ごとに、渡した形のいちばん近い点までの距りを測る。丈を100とする
+  // 届く前に選んだ決め姿は、届いてから持ち上げて置いても保つ・届いても、見ていた札は動かない・喜ぶを歩きでやめたら、笑顔もやめる（二巡目の所見）
+  const komakai2 = async () => {
+    const {b, p, ayamari} = await hiraku({
+      hash: '#karma',
+      mae: () => {
+        const f = window.fetch;
+        window.__akeru = null;
+        window.fetch = (u, o) =>
+          /ugoki\/\w+\.json/.test(u) && !window.__aita
+            ? new Promise(k => (window.__akeru = () => k((window.__aita = true)))).then(() => f(u, o))
+            : f(u, o);
+      },
+    });
+    await heyaHe(p);
+    const r = await p.evaluate(async () => {
+      const m = __yori.S.hito[0],
+        ma = t => new Promise(r => setTimeout(r, t)),
+        fuda = n => [...document.querySelectorAll('#nakaS .te')].find(x => x.textContent.replace(/\s/g, '') === n),
+        nagare = () => document.querySelector('#nakaS .nagare'),
+        dame = [];
+      m.himaShigusa = null;
+      document.getElementById('bShigusa').click();
+      await ma(400);
+      if (nagare().scrollWidth - nagare().clientWidth < 200) return ['札が横へ送れない（測れていない）'];
+      fuda('ゆびさす').click();
+      await ma(400);
+      nagare().scrollLeft = 200;
+      await ma(500);
+      const koko = nagare().scrollLeft; // 札の区切りに吸いついた所
+      __akeru();
+      for (let i = 0; i < 60 && !m.hayasa; i++) await ma(16);
+      await ma(300);
+      if (koko < 100 || Math.abs(nagare().scrollLeft - koko) > 2) dame.push(`動きが届くと、札が先頭へ戻る ${koko}→${nagare().scrollLeft}`);
+      m.tsumamu(true);
+      await ma(300);
+      m.tsumamu(false);
+      await ma(500);
+      if (m.shigusaId !== 'yubi' || m.sugataTo !== 1 || !m.tamotsu('yubi')) dame.push(`届く前に選んだ指さしが、置くと消える ${m.act.getClip().name}`);
+      m.erandaTe = null;
+      m.tatsu();
+      await ma(300);
+      m.shigusa('yorokobu');
+      await ma(360);
+      const warai = m.kao.shirushi;
+      m.aruku(m.ne.position.x + m.take * 1.4, m.ne.position.z, {hashiru: false});
+      await ma(100);
+      if (warai !== 'H') dame.push(`喜んでも笑わない（測れていない） ${warai}`);
+      if (!m.saki || m.kao.shirushi === 'H') dame.push(`喜ぶを歩きでやめても、笑顔が残る ${m.kao.shirushi}`);
+      return dame;
+    });
+    await owari(b, !r.length, '届く前の決め姿は置いても保つ・届いても札は動かない・喜ぶを歩きでやめたら笑顔もしまう', r.join('／'), ayamari);
+  };
+  // 手を借りられずに来た御霊: 武器は持たない・手が届くようになって場面を始めると、前の自分はすぐに消える（二巡目の所見）
+  const teNashi2 = async () => {
+    const te404 = () => {
+      const f = window.fetch;
+      window.fetch = (u, o) => (/ugoki\/te\.glb/.test(u) && !window.__aita ? Promise.resolve(new Response('', {status: 404})) : f(u, o));
+    };
+    const dame = [];
+    {
+      const {b, p} = await hiraku({hash: '#karma', mae: te404});
+      const r = await p.evaluate(() => {
+        const m = __yori.S.hito[0];
+        return {shitaku: m.shitaku, tama: m.mesh.filter(o => /ball iron/.test([].concat(o.material).map(z => z.name))).length};
+      });
+      if (r.shitaku || r.tama) dame.push(`カルマに鉄球が残る ${JSON.stringify(r)}`);
+      await b.close();
+    }
+    const {b, p, ayamari} = await hiraku({hash: '#sakuya', mae: te404});
+    await heyaHe(p);
+    const r = await p.evaluate(async () => {
+      const m = __yori.S.hito[0];
+      window.__aita = true;
+      await __yori.engiHajime('futtobu');
+      return {shitaku: m.shitaku, kaeru: __yori.S.kaeru.has(m), ima: __yori.S.hito.map(h => h.hito.id + h.shitaku).join()};
+    });
+    if (r.shitaku || r.kaeru || !/sakuyatrue/.test(r.ima)) dame.push(`咲耶が二人見える ${JSON.stringify(r)}`);
+    await owari(b, !dame.length, '手を借りられずに来た御霊も武器は持たない・場面で支度をやり直しても、二人に見えない', dame.join('／'), ayamari);
+  };
+  // ji=動きの中のどこを照らすか（0〜1）
+  const arKatachi =
+    (id, sugata, ji = 0) =>
+    async () => {
+      const {b, p, ayamari} = await hiraku({hash: '#' + id, mae: IPHONE});
+      await p.evaluate(() => __yori.oto.setOn(false));
+      await heyaHe(p);
+      await p.waitForFunction(() => __yori.S.hito[0].clips.J_suwaru_b, {timeout: 20000});
+      await p.addScriptTag({content: await usdJs()});
+      await p.evaluate(s => {
+        const m = __yori.S.nushi;
+        m.himaShigusa = null;
+        m.miru = false;
+        m.shigusa(s);
+      }, sugata);
+      if (sugata === 'suwaru') await p.waitForFunction(() => __yori.S.nushi.act.getClip().name === 'J_suwaru_b', {timeout: 9000});
+      await machi(p, 1200);
+      await p.evaluate(() => {
+        const u = URL.createObjectURL;
+        window.__usdz = [];
+        URL.createObjectURL = x => (/usdz/.test(x.type) && __usdz.push(x), u.call(URL, x));
+        document.getElementById('bShigusa').click();
+      });
+      await machi(p, 250);
+      await osuJi(p, '#danS button', '置き方');
+      await machi(p, 200);
+      await osuJi(p, '#nakaS button', '端末のARで置く');
+      await p.waitForFunction(() => __usdz.length, {timeout: 30000});
+      const r = await p.evaluate(async ji => {
+        const m = __yori.S.nushi,
+          V = m.ne.position.constructor,
+          v = new V(),
+          g = await usdYomu(__usdz[0]),
+          t = (Math.round(ji * m.act.getClip().duration * 30) / Math.round(m.act.getClip().duration * 30)) * m.act.getClip().duration,
+          K = 0.02 * m.take,
+          masu = new Map(),
+          na = (x, y, z) => `${x},${y},${z}`;
+        g.ugokasu(t);
+        g.traverse(o => {
+          if (!o.isMesh) return;
+          for (let i = 0; i < o.geometry.attributes.position.count; i++) {
+            o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld);
+            const k = na(...v.toArray().map(x => Math.floor(x / K)));
+            masu.has(k) ? masu.get(k).push(v.x, v.y, v.z) : masu.set(k, [v.x, v.y, v.z]);
+          }
+        });
+        // 画面の体を、渡した動きの同じコマへ
+        m.act.time = t;
+        m._modosu();
+        m.mixer.update(0);
+        m._hikaeru();
+        m.uki.position.set(0, 0, 0);
+        m.uki.rotation.set(0, 0, 0);
+        m.uki.scale.set(1, 1, 1);
+        m.ne.updateMatrixWorld(true);
+        if (m.sugataW > 0.01) {
+          m._sugata(0.0001);
+          m.ne.updateMatrixWorld(true);
+        }
+        const gyaku = m.ne.matrixWorld.clone().invert(),
+          L = [];
+        m.ne.traverseVisible(o => {
+          if (!o.isMesh || o === m.kage) return;
+          const X = o.geometry.index, // 面に使われている点だけを見る（使われない点は、渡さない）
+            tukau = X ? [...new Set(X.array)] : [...Array(o.geometry.attributes.position.count).keys()];
+          for (let n = 0; n < tukau.length; n += 5) {
+            o.getVertexPosition(tukau[n], v).applyMatrix4(o.matrixWorld).applyMatrix4(gyaku);
+            if (v.y < 0.02 * m.take) continue; // 床に寝かせた分は、形が変わる
+            const [x, y, z] = v.toArray().map(x => Math.floor(x / K));
+            let d = 1e9;
+            for (let a = -3; a < 4; a++)
+              for (let b = -3; b < 4; b++)
+                for (let c = -3; c < 4; c++) {
+                  const t = masu.get(na(x + a, y + b, z + c));
+                  if (t) for (let j = 0; j < t.length; j += 3) d = Math.min(d, (t[j] - v.x) ** 2 + (t[j + 1] - v.y) ** 2 + (t[j + 2] - v.z) ** 2);
+                }
+            L.push([
+              Math.min(6, (Math.sqrt(d) / m.take) * 100),
+              o.name || [].concat(o.material)[0].name,
+              v.toArray().map(x => +(x / m.take).toFixed(3)),
+            ]);
+          }
+        });
+        L.sort((a, b) => b[0] - a[0]);
+        const hazure = {};
+        for (const [d, n] of L) if (d > 1.5) hazure[n] = (hazure[n] || 0) + 1;
+        return {kazu: L.length, ichi: L[0], p99: L[Math.floor(L.length * 0.01)][0], hazure, wari: L.filter(x => x[0] > 1.5).length / L.length};
+      }, ji);
+      await owari(
+        b,
+        r.kazu > 2000 && r.wari < 0.002 && r.ichi[0] < (ji ? 1.5 : 4), // 途中のコマは、肩の補正が抜けると 2.5〜3.2 ずれた
+        `端末のARへ渡した${MEI().find(e => e.id === id).na}（${{suwaru: '腰をおろす', yorokobu: '喜ぶ', hoho: 'ほおに手', banzai: 'ばんざい'}[sugata]}${ji ? 'の途中' : ''}）の形が、画面と合う`,
+        `点${r.kazu} 99%が ${r.p99.toFixed(2)} 最大 ${r.ichi[0].toFixed(2)}（${r.ichi.slice(1).join(' ')}）${JSON.stringify(r.hazure)}`,
+        ayamari
+      );
+    };
+  // 座る・立つの途中から渡す: 腰かけが床から浮かない・やめかけた動きを逆向きに渡さない（同じ日の二巡目の所見）
+  const arTochuu = id => async () => {
+    const {b, p, ayamari} = await hiraku({hash: '#' + id, mae: IPHONE});
+    await p.evaluate(() => __yori.oto.setOn(false));
+    await heyaHe(p);
+    await p.waitForFunction(() => __yori.S.hito[0].clips.J_suwaru_b, {timeout: 20000});
+    await p.addScriptTag({content: await usdJs()});
+    await p.evaluate(() => {
+      const u = URL.createObjectURL;
+      window.__usdz = [];
+      URL.createObjectURL = x => (/usdz/.test(x.type) && __usdz.push(x), u.call(URL, x));
+      __yori.S.nushi.himaShigusa = null;
+      document.getElementById('bShigusa').click();
+    });
+    await machi(p, 300);
+    await osuJi(p, '#danS button', '置き方');
+    const dame = [],
+      atama = {};
+    for (const [na, suwari, tejun] of [
+      ['座りかけ', true, [['suwaru', 700]]],
+      [
+        '座りかけてやめる',
+        false,
+        [
+          ['suwaru', 1500],
+          ['', 250],
+        ],
+      ],
+      [
+        '立ちかけて座り直す',
+        true,
+        [
+          ['suwaru', 4200],
+          ['', 900],
+          ['suwaru', 250],
+        ],
+      ],
+    ]) {
+      await p.evaluate(async tejun => {
+        const m = __yori.S.nushi;
+        __usdz.length = 0;
+        m.tatsu(0);
+        m.isuSuteru();
+        await new Promise(r => setTimeout(r, 400));
+        for (const [s, ms] of tejun) {
+          s ? m.shigusa(s) : m.yameru();
+          await new Promise(r => setTimeout(r, ms));
+        }
+      }, tejun);
+      await osuJi(p, '#nakaS button', '端末のARで置く');
+      await p.waitForFunction(() => __usdz.length, {timeout: 30000});
+      const r = await p.evaluate(async () => {
+        const g = await usdYomu(__usdz[0]),
+          m = __yori.S.nushi,
+          v = m.ne.position.clone(),
+          isu = [], // 腰かけの点と、体の点（骨の名で分ける）
+          karada = [],
+          ashi = [],
+          ue = [];
+        g.traverse(o => {
+          if (!o.isSkinnedMesh) return;
+          const {position, skinIndex, skinWeight} = o.geometry.attributes;
+          for (let k = 0; k < position.count; k++) {
+            const c = [0, 1, 2, 3].find(c => skinWeight.getComponent(k, c) > 0.5);
+            if (c !== undefined && /koshikake/.test(o.skeleton.bones[skinIndex.getComponent(k, c)].name)) isu.push([o, k]);
+            else if (k % 11 === 0) karada.push([o, k]);
+          }
+        });
+        for (let i = 0; i <= 8; i++) {
+          g.ugokasu((g.nagasa * i) / 8);
+          const hashi = (L, f, h) => L.reduce((h, [o, k]) => f(h, o.getVertexPosition(k, v).applyMatrix4(o.matrixWorld).y), h) / m.take;
+          ashi.push(isu.length ? hashi(isu, Math.min, 9) : 0);
+          ue.push(hashi(karada, Math.max, -9));
+        }
+        document.querySelector('#fumi button.toji, #fumi .toji')?.click();
+        return {isu: isu.length, uki: Math.max(...ashi), takasa: [Math.min(...ue), Math.max(...ue)]};
+      });
+      const t = `${na}: 腰かけ${r.isu} 浮き${(r.uki * 100).toFixed(1)} 頭${r.takasa.map(x => x.toFixed(2))}`;
+      if (!!r.isu !== suwari || (suwari && r.uki > 0.01)) dame.push(t);
+      if (r.takasa[1] - r.takasa[0] > 0.04) dame.push(t);
+      atama[na] = r.takasa[1];
+      await p.evaluate(() => [...document.querySelectorAll('#fumi button')].find(x => /やめ|とじ|閉/.test(x.textContent))?.click());
+      await machi(p, 400);
+    }
+    for (const n of ['座りかけ', '立ちかけて座り直す']) if (atama['座りかけてやめる'] - atama[n] < 0.05) dame.push(`${n}のに、頭が下がっていない`);
+    await owari(
+      b,
+      !dame.length,
+      `座る・立つの途中から端末のARへ渡しても、行き先の姿で渡る（${MEI().find(e => e.id === id).na}）`,
+      dame.join('／'),
+      ayamari
+    );
+  };
+  // コマとコマの間: 渡した動きを半コマずつ進め、前後のコマの真ん中から外れる点を探す。二段に分けた骨の軸が一コマで大きく替わると、コマの上では合っていても、間だけ袖が跳ねる（柴の駆け足で 1.25%。三巡目の所見）
+  const arAida = (id, L) => async () => {
+    const {b, p, ayamari} = await hiraku({hash: '#' + id, mae: IPHONE});
+    await p.evaluate(() => __yori.oto.setOn(false));
+    await heyaHe(p);
+    await p.waitForFunction(() => __yori.S.hito[0].clips.J_suwaru_b, {timeout: 20000});
+    await p.addScriptTag({content: await usdJs()});
+    await p.evaluate(() => {
+      const u = URL.createObjectURL;
+      window.__usdz = [];
+      URL.createObjectURL = x => (/usdz/.test(x.type) && __usdz.push(x), u.call(URL, x));
+      __yori.S.nushi.himaShigusa = null;
+      document.getElementById('bShigusa').click();
+    });
+    await machi(p, 300);
+    await osuJi(p, '#danS button', '置き方');
+    const dame = [],
+      kiroku = [];
+    for (const s of L) {
+      await p.evaluate(s => {
+        __usdz.length = 0;
+        __yori.S.nushi.shigusa(s);
+      }, s);
+      await machi(p, 900);
+      await osuJi(p, '#nakaS button', '端末のARで置く');
+      await p.waitForFunction(() => __usdz.length, {timeout: 30000});
+      const r = await p.evaluate(async () => {
+        const g = await usdYomu(__usdz[0]),
+          m = __yori.S.nushi,
+          v = m.ne.position.clone(),
+          ten = [];
+        g.traverse(o => {
+          if (o.isMesh) for (let k = 0; k < o.geometry.attributes.position.count; k += 7) ten.push([o, k]);
+        });
+        const F = Math.round(g.nagasa * 30),
+          toru = f => {
+            g.ugokasu(f / 30);
+            const A = new Float32Array(ten.length * 3);
+            ten.forEach(([o, k], i) =>
+              o
+                .getVertexPosition(k, v)
+                .applyMatrix4(o.matrixWorld)
+                .toArray(A, i * 3)
+            );
+            return A;
+          },
+          saidai = [0, 0];
+        let a = toru(0);
+        for (let f = 0; f + 1 < F; f++) {
+          const h = toru(f + 0.5),
+            c = toru(f + 1);
+          for (let i = 0; i < a.length; i += 3) {
+            const d = Math.hypot(h[i] - (a[i] + c[i]) / 2, h[i + 1] - (a[i + 1] + c[i + 1]) / 2, h[i + 2] - (a[i + 2] + c[i + 2]) / 2);
+            if (d > saidai[0]) [saidai[0], saidai[1]] = [d, f];
+          }
+          a = c;
+        }
+        return {d: (saidai[0] / m.take) * 100, f: saidai[1], F, n: ten.length};
+      });
+      const t = `${s} ${r.d.toFixed(2)}%（${r.f}/${r.F}コマ・点${r.n}）`;
+      kiroku.push(t);
+      if (!(r.d < 0.6 && r.F > 5 && r.n > 500)) dame.push(t);
+      await p.evaluate(() => [...document.querySelectorAll('#fumi button')].find(x => /やめ|とじ|閉/.test(x.textContent))?.click());
+      await machi(p, 300);
+    }
+    await owari(
+      b,
+      !dame.length,
+      `端末のARへ渡した${MEI().find(e => e.id === id).na}の動きが、コマとコマの間でも跳ねない（${kiroku.join('・')}）`,
+      dame.join('／'),
+      ayamari
+    );
+  };
+  // 持ち上げているあいだに歌や場面が入ったら、離しても前の姿へ戻らない・なでて笑った顔は、歩きだしても消えない・二段ある札の下の段も動かない（三巡目の所見）
+  const komakai3 = async () => {
+    const {b, p, ayamari} = await hiraku({
+      hash: '#sakuya',
+      mae: () => {
+        const f = window.fetch;
+        window.__akeru = null;
+        window.fetch = (u, o) =>
+          /ugoki\/\w+\.json/.test(u) && !window.__aita
+            ? new Promise(k => (window.__akeru = () => k((window.__aita = true)))).then(() => f(u, o))
+            : f(u, o);
+      },
+    });
+    await heyaHe(p);
+    const r = await p.evaluate(async () => {
+      const m = __yori.S.hito[0],
+        ma = t => new Promise(r => setTimeout(r, t)),
+        dame = [];
+      m.himaShigusa = null;
+      document.getElementById('bShigusa').click();
+      await ma(300);
+      [...document.querySelectorAll('#danS button')].find(x => x.textContent.startsWith('歌と舞')).click();
+      await ma(300);
+      const dan = () => [...document.querySelectorAll('#nakaS .nagare')].at(-1);
+      if (document.querySelectorAll('#nakaS .nagare').length < 2 || dan().scrollWidth - dan().clientWidth < 200)
+        return ['下の段が横へ送れない（測れていない）'];
+      dan().scrollLeft = 200;
+      await ma(500);
+      const koko = dan().scrollLeft;
+      __akeru();
+      for (let i = 0; i < 60 && !m.hayasa; i++) await ma(16);
+      await ma(300);
+      if (koko < 100 || Math.abs(dan().scrollLeft - koko) > 2) dame.push(`動きが届くと、下の段の札が先頭へ戻る ${koko}→${dan().scrollLeft}`);
+      document.getElementById('bShigusa').click();
+      // 喜ぶ→なでて笑う→歩く
+      m.shigusa('yorokobu');
+      await ma(300);
+      m.kao.set('Y');
+      m.kao.set('H');
+      m.aruku(m.ne.position.x + m.take * 1.4, m.ne.position.z, {hashiru: false});
+      await ma(100);
+      if (!m.saki || m.kao.shirushi !== 'H') dame.push(`なでて笑った顔まで、歩きだすと消える ${m.kao.shirushi}`);
+      m.saki = null;
+      m.tatsu();
+      await ma(200);
+      // 指さし→持ち上げる→歌が始まって終わる→離す
+      m.shigusa('yubi', {kime: true});
+      m.erandaTe = 'yubi';
+      await ma(300);
+      m.tsumamu(true);
+      if (!m.modori) dame.push('持ち上げても、戻す姿を覚えない（測れていない）');
+      __yori.mai.hajime([m], {na: '検査', bpm: 120});
+      __yori.mai.owari();
+      await ma(100);
+      m.tsumamu(false);
+      await ma(300);
+      if (m.shigusaId) dame.push(`歌が終わって離すと、前の姿が戻る ${m.shigusaId}`);
+      // 場面
+      m.shigusa('yubi', {kime: true});
+      m.erandaTe = 'yubi';
+      await ma(200);
+      m.tsumamu(true);
+      await __yori.engiHajime('futtobu');
+      const deta = !!m.engi;
+      m.tsumamu(false);
+      await ma(200);
+      if (!deta) dame.push('場面に出ない（測れていない）');
+      if (m.shigusaId) dame.push(`場面のあいだに離すと、前の姿が戻る ${m.shigusaId}`);
+      return dame;
+    });
+    await owari(
+      b,
+      !r.length,
+      '持ち上げたまま歌や場面に入ったら前の姿へ戻らない・なでた笑顔は歩いても残る・歌の札の下の段も動かない',
+      r.join('／'),
+      ayamari
+    );
+  };
+  const AR = [
+    ...IDS.map(id => arKatachi(id, 'suwaru')),
+    ...['yama', 'tobari'].map(id => arKatachi(id, 'banzai')),
+    ...['yorokobu', 'hoho', 'banzai'].map(s => arKatachi('shiba', s, 0.3)),
+    ...['karma', 'tobari'].map(arTochuu),
+    arAida(process.env.AIDA_HITO || 'shiba', process.env.AIDA?.split(',') || ['kakeashi', 'yorokobu', 'banzai']),
+  ];
+  await narabete([...IDS.map(hitori), todokanai, tochuu, teNashi, komakai, komakai2, teNashi2, ...AR, komakai3], 'jisaku');
 }
 
 // ── 二人の場面（2026-12-28 SHIGUSA から渡した演技） ──
@@ -4917,6 +5690,7 @@ if (suru('karada')) sigoto.push(karada());
 if (suru('dousa')) sigoto.push(dousa());
 if (suru('miekata')) sigoto.push(miekata());
 if (suru('bamen')) sigoto.push(bamen());
+if (suru('jisaku')) sigoto.push(jisaku());
 if (nani.includes('kura')) sigoto.push(kuraAru());
 if (suru('hiroi'))
   sigoto.push(

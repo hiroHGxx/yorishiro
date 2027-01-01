@@ -65,6 +65,7 @@ export class Kao {
   set(shirushi, hold = 0, sugu = false) {
     const e = KAO[shirushi] || KAO.N;
     this.shirushi = shirushi;
+    this.nushi = null; // この顔にした動き。別のわけで顔が替われば、もうその動きの物ではない
     for (let i = 0; i < 8; i++) this.to[i] = e.w[KAGI[i]] || 0;
     if (sugu) this.now.set(this.to);
     this.modoru = hold;

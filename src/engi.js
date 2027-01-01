@@ -3,8 +3,6 @@
 import * as THREE from 'three';
 import FUTTOBU from './data/bamen-futtobu.json';
 import HANGEKI from './data/bamen-hangeki.json';
-import {teMatomeru, yubiTsukuru} from './yubi.js';
-import {TE_UTSUSU, teUtsusu} from './te-utsusu.js';
 import {KAGI} from './kao.js';
 // 場面の一覧。jutsu=火遁を放つ御霊（画面の左に立つ）、ukeru=炎が届くコマ、chi=拳が地を打つ場面か、haba=髪の先まで入れた、二人の動く幅（左の御霊が −1、丈で測る）
 const ba_ = (id, na, d, soe, haba) => {
@@ -27,8 +25,6 @@ const ba_ = (id, na, d, soe, haba) => {
   };
 };
 export const BAMEN = [ba_('futtobu', 'ふっとぶ', FUTTOBU, '於兎が飛ぶ', [-1.45, 1.5]), ba_('hangeki', '反撃', HANGEKI, '地を打つ', [-1.92, 0.9])];
-const MODERU = FUTTOBU.moderu,
-  HIRA = FUTTOBU.hito;
 export const TASU = ['EyesAngry', 'EyesWorried', 'EyesWide', 'MouthFrown', 'MouthRound']; // 新しい版で増えた、目と口の形
 const KAO_NA = new RegExp(`^(${KAGI.join('|')})(_SurfaceMid|_Lid[1-7])?$|^(${TASU.join('|')})$`);
 const yurusu = (s, bai) => {
@@ -37,19 +33,6 @@ const yurusu = (s, bai) => {
 };
 const _a = new THREE.Quaternion(),
   _b = new THREE.Quaternion();
-
-// 公式の新しい版（2026-12-28）を、体に組む前に支度する。咲耶の手は、同じ版の於兎のひらいた手を移す
-export const shinpan = f => /_20261228_/.test(f);
-export const teNoMoto = id => (TE_UTSUSU[id] ? MODERU[TE_UTSUSU[id].kara].f : null);
-export function shitaku(id, g, moto) {
-  if (moto) teUtsusu(TE_UTSUSU[id], g, moto);
-  teMatomeru(g);
-}
-// 体に組んだあとで、指の関節を足す
-export function yubiShitaku(m) {
-  const h = HIRA[m.hito.id];
-  for (const s of ['Left', 'Right']) yubiTsukuru(m, m.H[s + 'Hand'], new THREE.Vector3(...h.hira[s]), null);
-}
 
 const toku = new Map(); // ほどいた数。二度目からは使い回す
 function hodoku(ba, id) {

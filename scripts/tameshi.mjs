@@ -23,6 +23,7 @@ mkdirSync(join(saki, 'oto/uta'), {recursive: true});
 writeFileSync(join(saki, 'index.html'), h);
 cpSync(join(NE, 'ogp.jpg'), join(saki, 'ogp.jpg'));
 cpSync(join(NE, 'img'), join(saki, 'img'), {recursive: true});
+cpSync(join(NE, 'ugoki'), join(saki, 'ugoki'), {recursive: true}); // 自作の動き
 let n = 0;
 for (const [d, k] of [
   ['koe', '.m4a'],

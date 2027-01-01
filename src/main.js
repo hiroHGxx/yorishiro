@@ -16,7 +16,9 @@ import {Mai} from './uta.js';
 import {shashin, shashinSute, shiageru, kireru, Rokuga, kyouyu, hozon, kyouyuDekiru} from './utsushi.js';
 import {watasu, arAru} from './watasu.js';
 import {moji, fudaMoji} from './uwagaki.js';
-import MEIBO from './data/meibo.json';
+import MEIBO0 from './data/meibo.json';
+import {meiboNaosu, shitaku as karadaAri} from './karada.js';
+import {yomuUgoki} from './jisaku.js';
 import KOE from './data/koe.json';
 import KAKEAI from './data/kakeai.json';
 import UTA from './data/uta.json';
@@ -89,6 +91,7 @@ const OBOE = (() => {
 })();
 
 // 名簿を一列に。i は顔の一覧の番号
+const MEIBO = meiboNaosu(MEIBO0);
 const WAKU = MEIBO.map(e => ({e, m: e.m, key: e.id, na: e.na}));
 WAKU.forEach((w, i) => {
   w.i = i;
@@ -186,6 +189,7 @@ const tegotae = (() => {
 async function tsukuru(w, {susumi, signal, take = S.take} = {}) {
   moji([700, w.e.serifu.join('')]); // 吹き出しと名札の書体も、いっしょに迎える
   fudaMoji([w.e.na]);
+  const ugoki = karadaAri(w.e.id) ? yomuUgoki(w.e.id).catch(() => null) : null; // 自作の動き。3Dと並べて読み、届かなければ公式の動きのまま
   const g = await yomu(w.m.f, {susumi, signal, id: w.e.id});
   const m = new Mitama(w.e, w.m, g, {take});
   m.waku = w;
@@ -198,6 +202,7 @@ async function tsukuru(w, {susumi, signal, take = S.take} = {}) {
   };
   m.ne.visible = false;
   ba.hashiraGun.add(m.ne);
+  if (ugoki && m.shitaku) ugoki.then(d => d && !m.saraba && m.tsukeru(d));
   await ba.junbi;
   const katazuke = await m.sonae(ba.r, ba.scene, ba.cam);
   if (signal && signal.aborted) {
@@ -1483,7 +1488,7 @@ function heyaSugu() {
 const itaKao = () =>
   [
     S.nushi?.waku.key,
-    ...S.hito.map(h => h.waku.key),
+    ...S.hito.map(h => h.waku.key + (h === S.nushi && h.hayasa ? '動' : '')), // 自作の動きが届くと、札が増える
     '／',
     ...[...mukaeNaka].map(([k, x]) => k + (x.fuyasu ? '＋' : '')),
     eranda && S.waku?.key,
@@ -1493,10 +1498,13 @@ function itaMiru() {
   const s = !$('itaS').hidden;
   if ((!s && $('itaM').hidden) || itaMiru.mae === itaKao()) return;
   const n = $(s ? 'nakaS' : 'nakaM'),
-    y = n.scrollTop;
+    nagare = () => [...n.querySelectorAll('.nagare')], // 札は横へ送る。「歌と舞」には二段ある
+    y = n.scrollTop,
+    x = nagare().map(e => e.scrollLeft);
   if (s) danKaku();
   else mitamaKaku(kouho, true);
   n.scrollTop = y;
+  nagare().forEach((e, i) => x[i] && (e.scrollLeft = x[i]));
 }
 function itaHiraku(id, w, u) {
   const o = $(id).hidden;
@@ -1587,27 +1595,30 @@ function danKaku2() {
       el(
         'div',
         {class: 'nagare'},
-        ...SHIGUSA.filter(s => m.dekiru(s.id) && !(s.sugata && m.hito.id === 'karma')).map(s =>
-          teB(
-            s.na,
-            e => {
-              utaOwari(false);
-              m.sasoi = 0; // 撮る誘いで、えらんだ姿をくずさない
-              clearTimeout(m.yasumi);
-              m.erandaTe = s.once ? null : s.id;
-              if (m.shigusaId === s.id && !s.once) {
-                m.erandaTe = null;
-                m.tatsu();
-                narabi(n);
-                return;
-              }
-              m.shigusa(s.id);
-              oto.narasu('erabu');
-              narabi(n, e.currentTarget, !s.once);
-            },
-            {'aria-pressed': m.shigusaId === s.id, 'data-oto': '-'}
+        ...SHIGUSA.filter(s => m.dekiru(s.id))
+          .map(s => m.no(s.id))
+          .map(s =>
+            teB(
+              s.na,
+              e => {
+                utaOwari(false);
+                m.sasoi = 0; // 撮る誘いで、えらんだ姿をくずさない
+                clearTimeout(m.yasumi);
+                const d = m.no(s.id); // 板をひらいたあとで、自作の動きが届いていることがある
+                m.erandaTe = d.once ? null : s.id;
+                if (m.tamotsu(s.id)) {
+                  m.erandaTe = null;
+                  m.yameru();
+                  narabi(n);
+                  return;
+                }
+                m.shigusa(s.id);
+                oto.narasu('erabu');
+                narabi(n, e.currentTarget, !d.once);
+              },
+              {'aria-pressed': m.tamotsu(s.id), 'data-oto': '-'}
+            )
           )
-        )
       )
     );
   else if (danIma === 'kao' && m.waku.key === 'dan') n.replaceChildren(...dare, el('p', {}, ...nb('兜の下なので、|顔は見えません')));
@@ -2028,7 +2039,7 @@ async function engiHajime(id = BAMEN[0].id) {
     ids = [bam.jutsu, bam.aite], // 左に、火遁を放つほう。場面を続けて見ても、左右が入れ替わらない
     susumi = [0, 0],
     tsugeS = () => tsuge(`二人を迎えに行っています… ${Math.round((susumi[0] + susumi[1]) * 50)}%`, 40, 2);
-  let futari = ids.map(id => S.hito.find(h => h.hito.id === id) || null);
+  let futari = ids.map(id => S.hito.find(h => h.hito.id === id && h.shitaku) || null); // 手を借りられずに来た御霊は、場面の骨が足りないので、呼び直す
   const e = jutsuJunbi();
   try {
     if (futari.some(m => !m)) {
@@ -2044,6 +2055,7 @@ async function engiHajime(id = BAMEN[0].id) {
       );
     }
     await e;
+    if (futari.some(m => !m.shitaku)) throw new Error('手が届かない');
     if (yame()) throw new DOMException('aborted', 'AbortError');
   } catch (e) {
     ac.abort();
@@ -2055,7 +2067,12 @@ async function engiHajime(id = BAMEN[0].id) {
     return;
   }
   tsugeKesu();
-  for (const m of [...S.hito]) if (!futari.includes(m)) noku(m, 0.7);
+  for (const m of [...S.hito])
+    if (!futari.includes(m)) {
+      if (futari.some(f => f.hito.id === m.hito.id)) m.ne.visible = false; // 支度をやり直した同じ御霊は、すぐに入れ替える（二人に見えないように）
+      noku(m, 0.7);
+    }
+  for (const m of futari) damaraseru(m); // 迎えを待つあいだに、先にいた御霊があいさつを始めていることがある
   const [A, B] = futari,
     tachi = [
       [A, b.A, b.muki],
@@ -2085,9 +2102,10 @@ async function engiHajime(id = BAMEN[0].id) {
   for (const [m, [x, z], muki] of tachi) {
     clearTimeout(m.yasumi);
     m.sasoi = 0;
-    m.erandaTe = null;
+    m.erandaTe = m.modori = null; // 持ち上げたまま場面に入っても、離したときに前の姿へ戻さない
     m.deta = null;
     m.tatsu(0.2);
+    m.isuSuteru();
     m.kao.setMoto('S');
     m.engi = new Engi(m, bam);
     m.miruMae = m.miru;
@@ -3104,7 +3122,7 @@ function chou() {
     el(
       'p',
       {class: 'chii'},
-      '御霊の3D・歌・背景：『月蝕綺譚』公式の素材蔵（3Dフィギュア：シャックさん）／咲耶と於兎の3D：月蝕綺譚 © Studio\u00a0VIBE／CC BY 4.0（改変あり）／動き：Quaternius（CC0）。声は、公式の声の見本をもとに作った合成音声です。見本を使えない御霊は、性格の説明から起こした見立ての声です。公式の声優・配役ではありません。'
+      '御霊の3D・歌・背景：『月蝕綺譚』公式の素材蔵（3Dフィギュア：シャックさん）／咲耶・於兎・柴・紫苑・トバリ・アトザ・カルマ・ヤーマの3D：月蝕綺譚 © Studio\u00a0VIBE／CC BY 4.0（改変あり）／動き：Quaternius（CC0）。声は、公式の声の見本をもとに作った合成音声です。見本を使えない御霊は、性格の説明から起こした見立ての声です。公式の声優・配役ではありません。'
     ),
     el(
       'p',
@@ -3611,7 +3629,7 @@ function koma(t) {
     ) {
       iu(m, 3);
       const k = {D: 'koshi', N: 'koshi', H: 'banzai', O: 'banzai', S: 'kyoshu', K: 'yubi', Y: 'hoho'}[m.hito.kao[3]] || 'kyoshu';
-      if (m.dekiru(k) && m.hito.id !== 'karma') {
+      if (m.dekiru(k)) {
         m.shigusa(k);
         yasumu(m, 5);
       }

@@ -3,11 +3,14 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {Kao, KAGI} from './kao.js';
 import {SUGATA, FURI, FURI_HAYASA, HINERI, SHIGUSA, SHIGUSA_BY, mukeru, magaru} from './kata.js';
-import {kumiHodoki} from './ugoki.js';
+import {kumiHodoki, hidariMaru} from './ugoki.js';
 import {restPose} from './usdz.js';
 import {kumu} from './kumu.js';
 import {ato, mb} from './ashiato.js';
-import {TASU, shinpan, teNoMoto, shitaku, yubiShitaku} from './engi.js';
+import {TASU} from './engi.js';
+import {shitaku, teNoMoto, shitakuMae, shitakuAto, bukiHazusu} from './karada.js';
+import {clipNi} from './jisaku.js';
+import {Koshikake} from './isu.js';
 import {mimiNashi} from './mimi.js';
 
 export const KURA = 'https://kura.vibe.co.jp/model3d/';
@@ -22,6 +25,8 @@ const wrap = a => {
 };
 const honename = s => s.replace(/^mixamorig:?/, '');
 const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const ARUKU = 1.15, // 自作の歩き・走りを、机の上で急ぐぶん速く回す割合
+  HASHIRU = 1.5;
 const Y = new V3(0, 1, 0);
 const _a = new V3(),
   _b = new V3(),
@@ -294,7 +299,7 @@ async function uketoru(f, {susumi, signal}) {
   if (signal) signal.addEventListener('abort', yame);
   nobasu();
   try {
-    const r = await fetch(KURA + f + '.glb', {signal: ac.signal, mode: 'cors', credentials: 'omit'});
+    const r = await fetch((f.includes('/') ? f : KURA + f) + '.glb', {signal: ac.signal, mode: 'cors', credentials: 'omit'});
     if (!r.ok) throw Object.assign(new Error('kura ' + r.status), {nai: r.status >= 400 && r.status < 500 && r.status !== 429});
     const zen = +r.headers.get('content-length') || 0;
     if (!r.body || !zen || !susumi) return await r.arrayBuffer();
@@ -320,12 +325,18 @@ async function uketoru(f, {susumi, signal}) {
     if (signal) signal.removeEventListener('abort', yame);
   }
 }
+const te404 = (e, signal) => {
+  if (signal && signal.aborted) throw e;
+  return null;
+};
 export async function yomu(f, {susumi, signal, id} = {}) {
-  if (id && shinpan(f)) {
+  if (id && shitaku(id)) {
     // 新しい版。手の支度（咲耶は、於兎の手を借りる）をしてから渡す
     const te = teNoMoto(id),
-      [g, moto] = await Promise.all([yomu(f, {susumi, signal, id: 0}), te ? yomu(te, {signal, id: 0}) : null]);
-    shitaku(id, g, moto);
+      [g, moto] = await Promise.all([yomu(f, {susumi, signal, id: 0}), te ? yomu(te, {signal, id: 0}).catch(e => te404(e, signal)) : null]);
+    // 借りる手だけが届かないときは、体の支度をまるごと見送り、公式の体と動きで迎える（手が無いだけで、御霊まで呼べなくしない）
+    if (te && !moto) g.sonomama = true;
+    else shitakuMae(id, g, moto);
     kuchiTojiru(g);
     karuku(g);
     susumi && susumi(1);
@@ -407,7 +418,8 @@ export class Mitama {
       .filter(n => this.H[n])
       .map(n => [this.H[n], this.H[n].quaternion.clone()]);
     this.setTake(take);
-    if (this.kunda) kumiHodoki(this);
+    this.shitaku = shitaku(hito.id) && !gltf.sonomama; // 体の支度をした御霊か
+    if (this.kunda && !this.shitaku) kumiHodoki(this);
     this.muki = 0;
     this.mukiTo = null;
     this.jidou = true; // jidou: 背中に回られたら振り向く
@@ -446,10 +458,25 @@ export class Mitama {
     this.tane = Math.random() * 100; // arawaT: 0=いない … 1=いる（-1 は動いていない）
     this.kage = kageIta();
     this.ne.add(this.kage);
-    if (shinpan(m.f)) yubiShitaku(this);
     this.tatsu(0);
     this.mixer.update(0.001);
     this._hikaeru();
+    if (this.shitaku) {
+      // 体の直しの寸法は、SHIGUSA の背丈（1.9 m）で決めてある。その大きさの立ち姿で組んでから、頼まれた丈へ戻す
+      this.setTake(1.9, true);
+      this.mixer.update(1 / 15);
+      this._hikaeru();
+      if (this.kunda) hidariMaru(this);
+      shitakuAto(this);
+      if (this.kunda) {
+        kumiHodoki(this); // 袖は、公式の立ち姿（手を前で組んだ腕）で作ってから、ほどく
+        this.tatsu(0); // 立ち姿も、ほどいたほうへ替える（替えないと、自作の動きが届くまで手を組んだまま立つ）
+        this.mixer.update(0.001);
+        this._hikaeru();
+      }
+      for (const o of this.mesh) for (const z of [].concat(o.material)) if (!z.userData.yori) arawaZai(z, this.arawa);
+      this.setTake(take);
+    } else bukiHazusu(this);
     this.ne.updateMatrixWorld(true);
   }
 
@@ -514,6 +541,7 @@ export class Mitama {
     this.take = take;
     this.s = take / SEI;
     this.karada.scale.setScalar(this.s);
+    if (this.sodeDai) this.sodeDai.scale.setScalar(take / 1.9);
     if (this.arawa) this.arawa.uTake.value = take;
     if (this.kage) this.sukui();
   }
@@ -585,8 +613,31 @@ export class Mitama {
     for (const h of this.hikae) h[1].copy(h[0].quaternion);
   }
 
+  // えらんだ姿をやめる。腰をおろしていれば、立ち上がってから
+  yameru() {
+    this._kaoModosu();
+    if (this.shigusaId === 'tachiagaru') return; // もう立ち上がっているところ
+    if (this.shigusaId !== 'suwaru' || !this.clips.J_suwaru_c) return this.tatsu();
+    this.shigusaId = 'tachiagaru';
+    const a = this.act;
+    if (a.getClip() === this.clips.J_suwaru_c) {
+      a.timeScale = 1; // 座り直しかけて、やはり立つ
+      a.paused = false;
+      this.once = true;
+      return;
+    }
+    if (a.getClip() === this.clips.J_suwaru_a && a.time < a.getClip().duration * 0.8) {
+      a.timeScale = -1.5; // おろしている途中なら、来た道を戻る（座りきった姿へ飛んでから立つと、腰がいちど沈む）
+      a.paused = false;
+      a.enabled = true;
+      return;
+    }
+    this._play(this.clips.J_suwaru_c, {fade: 0.3, loop: false});
+  }
+
   tatsu(fade = 0.32) {
     this.saki = null; // 歩いている途中なら、そこで止まる（行き先を残すと、立ち姿のまますべっていく）
+    this._kaoModosu();
     this.shigusaId = null;
     this.once = false;
     this.meTo = 1;
@@ -594,25 +645,79 @@ export class Mitama {
     this.waza = null;
     this.yureru = 0;
     this.byou = null;
-    this._play(this._clip(['Flow_Idle', 'Idle']), {fade});
+    this._play(this._clip(['J_tatsu', 'Flow_Idle', 'Idle']), {fade});
     this.act.timeScale = 1;
     this.hima = 7 + Math.random() * 8;
   }
 
+  // しぐさに付いた顔（喜ぶの笑顔）を、しぐさといっしょにしまう。そのあと、なでるなど別のわけで顔が替わっていたら、同じ笑顔でも触らない
+  _kaoModosu() {
+    if (this.kao.nushi) this.kao.set(this.kao.moto, 0);
+  }
+
+  // ── 自作の動き ──  d=ugoki/<御霊>.json の中身。届いたら、しぐさ・歩き・立ち姿を公式の動きから切り替える
+  tsukeru(d) {
+    if (this.hayasa || !this.ne.parent) return false;
+    Object.assign(this.clips, clipNi(d, this.karada));
+    this.hayasa = {aruku: this.clips.J_genki.hayasa, hashiru: this.clips.J_hashiru.hayasa};
+    if (d.isu) {
+      this.isu = new Koshikake(d.isu);
+      this.karada.add(this.isu.g); // 体の中に置く。端末のARへも、いっしょに渡る
+    }
+    if (!this.shigusaId && !this.saki && !this.tsumande && !this.engi && this.mukiTo === null) this.tatsu(0.6);
+    return true;
+  }
+  // 腰かけを、すぐにしまう（二人の場面が始まるとき。ふだんは、すっと消える）
+  isuSuteru() {
+    if (this.isu) this.isu.g.visible = !!(this.isu.k = 0);
+  }
+  // この御霊での、しぐさの決めごと
+  no(id) {
+    const d = SHIGUSA_BY[id];
+    return d && d.ji && this._clip(d.ji.clip) ? {...d, ...d.ji} : d;
+  }
+
   // できるしぐさか（モデルに動きが無い・腕の無い体を除く）
   dekiru(id) {
-    const d = SHIGUSA_BY[id];
+    const d = this.no(id);
     if (!d) return false;
+    if (!d.clip && !d.sugata && !d.waza) return false; // 自作の動きが届いていない
     if (this.hito.suberu) return ['rei', 'unazuku', 'mawaru', 'mai'].includes(id);
     if (d.clip) return !!this._clip(d.clip) || !!d.naraba || !!d.mai;
     if (d.sugata) return !!(this.H.RightArm && this.H.RightForeArm && this.H.RightHand);
     return true;
   }
 
+  // えらんだ姿を、いまも保っているか（一度きりの動きは、している間も「えらんである」とは見せない）
+  tamotsu(id) {
+    return this.shigusaId === id && (!this.no(id).once || (this.sugataTo === 1 && !this.furi));
+  }
+
   // しぐさをする。speed は歌に合わせるときの速さ
-  shigusa(id, {speed = 1, fade = 0.28, kaisu = 1} = {}) {
+  // kime=自作の動きが届いたあとでも、もとの決め姿のほうでする
+  shigusa(id, {speed = 1, fade = 0.28, kaisu = 1, kime} = {}) {
     if (!this.dekiru(id)) return false;
-    const d = SHIGUSA_BY[id];
+    const d = kime ? SHIGUSA_BY[id] : this.no(id);
+    this._kaoModosu();
+    if (id === 'suwaru' && this.shigusaId === 'tachiagaru' && this.act.getClip() === this.clips.J_suwaru_a) {
+      this.act.timeScale = 1; // 途中でやめかけて、また座る
+      this.act.paused = false;
+      this.shigusaId = id;
+      return true;
+    }
+    if (
+      id === 'suwaru' &&
+      this.shigusaId === 'tachiagaru' &&
+      this.act.getClip() === this.clips.J_suwaru_c &&
+      this.act.time < this.clips.J_suwaru_c.duration * 0.8
+    ) {
+      this.act.timeScale = -1.5; // 立ち上がりかけなら、来た道を戻って座る
+      this.act.paused = false;
+      this.once = false;
+      this.shigusaId = id;
+      return true;
+    }
+    if (this.tsumande) this.modori = null; // 持ち上げているあいだに頼まれたら、前の姿より、新しいほう
     this.saki = null;
     this.waza = null;
     this.yureru = 0;
@@ -625,10 +730,15 @@ export class Mitama {
     if (clip) {
       this.sugataTo = 0;
       this._play(clip, {fade, loop: !!d.loop, speed});
+      if (d.hold) this.once = false; // 終わりの姿のまま、つぎに触れるまで待つ
+      if (d.kao) {
+        this.kao.set(d.kao, clip.duration);
+        this.kao.nushi = id;
+      }
       return true;
     }
     // モデルに動きが無いときの代わり
-    const idle = this._clip(['Flow_Idle', 'Idle']);
+    const idle = this._clip(['J_tatsu', 'Flow_Idle', 'Idle']);
     this._play(idle, {fade});
     this.act.timeScale = 1;
     if (d.sugata) {
@@ -671,7 +781,7 @@ export class Mitama {
       this._play(c, {fade, speed: 0});
     } else {
       this.yureru = 1;
-      this._play(this._clip(['Flow_Idle', 'Idle']), {fade});
+      this._play(this._clip(['J_tatsu', 'Flow_Idle', 'Idle']), {fade});
     }
   }
   // 舞いながら、姿や小さな動きを重ねる
@@ -735,18 +845,20 @@ export class Mitama {
       dz = z - this.ne.position.z,
       d = Math.hypot(dx, dz);
     if (d < this.take * 0.12) return false;
-    const run = (hashiru ?? d > this.take * 1.5) && !!this.clips.Flow_Run && !this.hito.suso && !this.hito.suberu;
+    const run = (hashiru ?? d > this.take * 1.5) && !!this.clips.Flow_Run && !(this.hito.suso && !this.hayasa) && !this.hito.suberu;
+    this._kaoModosu();
     this.shigusaId = null;
     this.sugataTo = 0;
     this.waza = null;
     this.yureru = 0;
-    this.saki = {x, z, run, tikai: d, machi: 0, gawa: 0}; // tikai: いちばん近づいた所／machi: それから近づけていない秒／gawa: 仲間のどちら側を回るか
+    this.saki = {x, z, run, jisaku: !!this.hayasa, tikai: d, machi: 0, gawa: 0}; // jisaku: 歩きだしたときに、自作の動きが届いていたか（途中で届いても、着くまでは足と速さを変えない）／tikai: いちばん近づいた所／machi: それから近づけていない秒／gawa: 仲間のどちら側を回るか
     this.meTo = 0.25;
     if (this.hito.suberu) {
-      this._play(this._clip(['Flow_Idle', 'Idle']));
+      this._play(this._clip(['J_tatsu', 'Flow_Idle', 'Idle']));
       return true;
     }
-    if (run) this._play(this._clip(['Flow_Run']), {speed: 1.05, fade: 0.18});
+    if (this.hayasa) this._play(this.clips[run ? 'J_hashiru' : 'J_genki'], {speed: run ? HASHIRU : ARUKU, fade: 0.22});
+    else if (run) this._play(this._clip(['Flow_Run']), {speed: 1.05, fade: 0.18});
     else this._play(this._clip(['Flow_Walk', 'Walk']), {speed: 2.1, fade: 0.2});
     return true;
   }
@@ -756,20 +868,24 @@ export class Mitama {
     if (on === this.tsumande) return;
     this.tsumande = on;
     if (on) {
-      this.modori = this.shigusaId && this.shigusaId === this.erandaTe ? this.shigusaId : null; // えらんでもらった姿は、置いたあとに戻す
+      // えらんでもらった姿は、置いたあとに戻す。決め姿で保っていたなら、持ち上げる間に自作の動きが届いても、決め姿へ
+      this.modori = this.shigusaId && this.shigusaId === this.erandaTe ? {id: this.shigusaId, kime: this.sugataTo === 1 && !this.furi} : null;
       this.shigusaId = null;
       this.saki = null;
       this.sugataTo = 0;
       this.waza = null;
       this.yureru = 0;
       this.meTo = 1;
-      const run = !this.hito.suberu && this._clip(['Flow_Run', 'Walk']);
+      const run = !this.hito.suberu && this._clip(['J_hashiru', 'Flow_Run', 'Walk']);
       if (run) this._play(run, {speed: 0.75, fade: 0.15});
       this.kao.set('R', 0);
     } else {
       this.vh = 0;
-      this.kao.set(this.kao.moto, 0);
-      if (!this.modori || !this.shigusa(this.modori, {fade: 0.25})) this.tatsu(0.25);
+      if (this.kao.shirushi === 'R') this.kao.set(this.kao.moto, 0);
+      if (this.shigusaId) return; // 持ち上げているあいだに頼まれたしぐさを、そのまま続ける
+      const mae = this.modori; // 使うのは一度だけ
+      this.modori = null;
+      if (!mae || !this.shigusa(mae.id, {fade: 0.25, kime: mae.kime})) this.tatsu(0.25);
     }
   }
 
@@ -857,7 +973,9 @@ export class Mitama {
       const dx = this.saki.x - p.x,
         dz = this.saki.z - p.z,
         d = Math.hypot(dx, dz);
-      const v = (this.saki.run ? 2.9 : this.hito.suberu ? 0.7 : this.hito.suso ? 0.5 : 0.8) * this.s * 1.0;
+      const v = this.saki.jisaku
+        ? (this.saki.run ? this.hayasa.hashiru * HASHIRU : this.hayasa.aruku * ARUKU) * this.take // 足の裏が流れる速さで進む（すべらない）
+        : (this.saki.run ? 2.9 : this.hito.suberu ? 0.7 : this.hito.suso ? 0.5 : 0.8) * this.s * 1.0;
       _u.x = d > 1e-5 ? dx / d : 0;
       _u.z = d > 1e-5 ? dz / d : 0;
       this._yokeru(_u, cam);
@@ -912,6 +1030,20 @@ export class Mitama {
     this._modosu();
     this.mixer.update(dt);
     this._hikaeru();
+    if (
+      this.shigusaId === 'suwaru' &&
+      this.act &&
+      this.act.getClip() === this.clips.J_suwaru_a &&
+      this.act.time >= this.act.getClip().duration - 0.02
+    ) {
+      this._play(this.clips.J_suwaru_b, {fade: 0.1}); // 腰をおろしたら、座ったままの小さな動きへ
+      this.act.setLoop(THREE.LoopPingPong, Infinity);
+    }
+    if (this.shigusaId === 'suwaru' && this.act.getClip() === this.clips.J_suwaru_c && this.act.time < 0.05) {
+      this._play(this.clips.J_suwaru_b, {fade: 0.1}); // 立ち上がりかけから、座った姿へ戻りついた
+      this.act.setLoop(THREE.LoopPingPong, Infinity);
+    }
+    if (this.shigusaId === 'tachiagaru' && this.act.getClip() === this.clips.J_suwaru_a && this.act.time < 0.05) this.owari();
     if (this.once && this.act) {
       const c = this.act.getClip(),
         nokori = c.duration - this.act.time;
@@ -1004,7 +1136,7 @@ export class Mitama {
     this._arawa_(dt);
 
     // 歩幅を広げる（公式の歩きは足ぶみに近いので、進む速さに合わせて脚の振りだけ大きくする）
-    if (this.saki && !this.saki.run && !this.hito.suso && !this.hito.suberu)
+    if (this.saki && !this.saki.jisaku && !this.saki.run && !this.hito.suso && !this.hito.suberu)
       for (const [n, k] of [
         ['LeftUpLeg', 1.75],
         ['RightUpLeg', 1.75],
@@ -1020,6 +1152,7 @@ export class Mitama {
     this._miru(dt, cam);
     this.kao.update(dt, this.koe());
     this._kage(hop);
+    if (this.isu) this.isu.update(dt, /^J_suwaru/.test(this.act.getClip().name), SEI, this.miesou);
     if (this.engi) this.engi.oku();
 
     // 手持ちぶさたのときの、小さなしぐさ
@@ -1042,10 +1175,10 @@ export class Mitama {
   furimuku(fumu) {
     this.mukiTo = 'cam';
     if (fumu && !this.hito.suberu && !this.shigusaId) {
-      const c = this._clip(['Flow_Walk', 'Walk']);
+      const c = this._clip(['J_odayaka', 'Flow_Walk', 'Walk']);
       if (c) {
         this.fumi = true;
-        this._play(c, {speed: 1.9, fade: 0.15});
+        this._play(c, {speed: this.hayasa ? 1.3 : 1.9, fade: 0.15});
       }
     }
   }
@@ -1219,6 +1352,7 @@ export class Mitama {
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.karada);
     this.ne.removeFromParent();
+    if (this.isu) this.isu.suteru();
     const seen = new Set();
     for (const o of this.mesh) {
       o.geometry.dispose();
